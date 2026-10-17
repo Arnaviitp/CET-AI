@@ -132,3 +132,273 @@ function localFallback(query) {
     engine: 'local-offline-dataset'
   };
 }
+
+/**
+ * Uploads a PDF document to a notebook for PyMuPDF extraction & FAISS vectorization.
+ */
+export async function uploadNotebookDocument(notebookId, file) {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/documents/upload`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Upload failed with status ${res.status}`);
+  }
+
+  return await res.json();
+}
+
+/**
+ * Fetches all documents attached to a notebook.
+ */
+export async function fetchNotebookDocuments(notebookId) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/documents`);
+    if (res.ok) {
+      return await res.json();
+    }
+    return [];
+  } catch (err) {
+    console.warn("Failed to fetch notebook documents from backend:", err);
+    return [];
+  }
+}
+
+/**
+ * Fetches extracted pages for an active document to view in the DocumentPanel.
+ */
+export async function fetchNotebookDocumentPages(notebookId, documentId) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/documents/${documentId}/pages`);
+    if (res.ok) {
+      return await res.json();
+    }
+    return [];
+  } catch (err) {
+    console.warn("Failed to fetch document pages from backend:", err);
+    return [];
+  }
+}
+
+/**
+ * Deletes a document from a notebook and rebuilds its vector index.
+ */
+export async function deleteNotebookDocument(notebookId, documentId) {
+  const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/documents/${documentId}`, {
+    method: 'DELETE',
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Delete failed with status ${res.status}`);
+  }
+
+  return await res.json();
+}
+
+/**
+ * Sends a student query grounded in the notebook's uploaded study materials.
+ */
+export async function sendNotebookChatMessage(notebookId, query, sessionId = null, history = [], documentId = null) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        query: query.trim(),
+        session_id: sessionId,
+        chat_history: history.map(h => ({ sender: h.sender, text: h.text })),
+        document_id: documentId
+      }),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      return {
+        success: true,
+        text: data.response,
+        citations: data.citations || [],
+        verified: data.verified,
+        confidence: data.confidence,
+        engine: data.engine,
+        sessionId: data.session_id,
+        retrievalCount: data.retrieval_count,
+      };
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      return {
+        success: false,
+        error: errData.detail || `Server returned error ${res.status}`,
+        text: errData.detail || "Error connecting to study copilot."
+      };
+    }
+  } catch (err) {
+    console.warn("Backend notebook chat unreachable:", err);
+    return {
+      success: false,
+      error: err.message,
+      text: "Unable to contact the backend QA service. Please check your server connection."
+    };
+  }
+}
+
+/**
+ * Notebook CRUD
+ */
+export async function fetchAllNotebooks() {
+  try {
+    const res = await fetch(`${API_BASE_URL}/notebooks`);
+    if (res.ok) {
+      return await res.json();
+    }
+    return null;
+  } catch (err) {
+    return null;
+  }
+}
+
+export async function createBackendNotebook(title, description = '', programTag = 'General') {
+  try {
+    const res = await fetch(`${API_BASE_URL}/notebooks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, description, program_tag: programTag }),
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn("Could not sync notebook creation to backend:", err);
+  }
+  return null;
+}
+
+export async function updateBackendNotebookTitle(notebookId, newTitle) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: newTitle }),
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn("Could not sync notebook title to backend:", err);
+  }
+  return null;
+}
+
+export async function deleteBackendNotebook(notebookId) {
+  try {
+    await fetch(`${API_BASE_URL}/notebooks/${notebookId}`, { method: 'DELETE' });
+  } catch (err) {
+    console.warn("Could not sync notebook deletion to backend:", err);
+  }
+}
+
+/**
+ * Phase 4: AI Study Tools APIs
+ */
+export async function generateDocumentSummary(notebookId, documentId = null, length = 'medium') {
+  const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/study/summary`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ document_id: documentId, length }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Summary generation failed with status ${res.status}`);
+  }
+
+  return await res.json();
+}
+
+export async function generateDiagnosticQuiz(notebookId, documentId = null, numQuestions = 5) {
+  const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/study/quiz`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ document_id: documentId, num_questions: numQuestions }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Quiz generation failed with status ${res.status}`);
+  }
+
+  return await res.json();
+}
+
+export async function generateRevisionFlashcards(notebookId, documentId = null, numCards = 8) {
+  const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/study/flashcards`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ document_id: documentId, num_cards: numCards }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Flashcard generation failed with status ${res.status}`);
+  }
+
+  return await res.json();
+}
+
+export async function generateComprehensiveStudyGuide(notebookId, documentId = null, targetExam = 'Semester Examination') {
+  const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/study/guide`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ document_id: documentId, target_exam: targetExam }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Study guide generation failed with status ${res.status}`);
+  }
+
+  return await res.json();
+}
+
+export async function fetchNotebookArtifacts(notebookId, artifactType = null) {
+  try {
+    const url = artifactType 
+      ? `${API_BASE_URL}/notebooks/${notebookId}/artifacts?artifact_type=${artifactType}`
+      : `${API_BASE_URL}/notebooks/${notebookId}/artifacts`;
+    const res = await fetch(url);
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn("Failed to fetch notebook artifacts:", err);
+  }
+  return [];
+}
+
+export async function saveNotebookArtifact(notebookId, artifactType, content, documentId = null) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/artifacts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        artifact_type: artifactType,
+        content: content,
+        document_id: documentId
+      })
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn("Failed to save artifact to backend:", err);
+  }
+  return null;
+}
+

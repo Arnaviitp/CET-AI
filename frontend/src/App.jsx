@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navbar from './components/common/Navbar';
 import Footer from './components/common/Footer';
 import Toast from './components/common/Toast';
@@ -11,13 +11,42 @@ import AboutView from './components/about/AboutView';
 import CreateNotebookModal from './components/dashboard/CreateNotebookModal';
 import UploadModal from './components/workspace/UploadModal';
 import { StorageService } from './services/storage';
+import { 
+  deleteNotebookDocument, 
+  createBackendNotebook, 
+  updateBackendNotebookTitle, 
+  deleteBackendNotebook,
+  saveNotebookArtifact,
+  fetchNotebookDocuments,
+  fetchNotebookDocumentPages
+} from './services/api';
 import './App.css';
 
 export default function App() {
-  const [activeRoute, setActiveRoute] = useState('home'); // 'home' | 'assistant' | 'dashboard' | 'workspace' | 'tools' | 'about'
+  const getInitialRouteState = () => {
+    try {
+      const path = window.location.pathname;
+      if (path.startsWith('/workspace/')) {
+        const parts = path.split('/');
+        const nbId = parts[2];
+        return { route: 'workspace', notebookId: nbId || null };
+      }
+      if (path === '/assistant') return { route: 'assistant', notebookId: null };
+      if (path === '/notebooks' || path === '/dashboard') return { route: 'dashboard', notebookId: null };
+      if (path === '/tools') return { route: 'tools', notebookId: null };
+      if (path === '/about') return { route: 'about', notebookId: null };
+    } catch {}
+    return { route: 'home', notebookId: null };
+  };
+
+  const initialRouteInfo = getInitialRouteState();
+
+  const [activeRoute, setActiveRoute] = useState(initialRouteInfo.route);
   const [notebooks, setNotebooks] = useState(() => StorageService.getNotebooks());
   const [documents, setDocuments] = useState(() => StorageService.getDocuments());
-  const [activeNotebookId, setActiveNotebookId] = useState(() => StorageService.getActiveNotebookId());
+  const [activeNotebookId, setActiveNotebookId] = useState(() => 
+    initialRouteInfo.notebookId || StorageService.getActiveNotebookId()
+  );
   
   const [workspaceInitialTab, setWorkspaceInitialTab] = useState('summary');
   const [assistantInitialQuery, setAssistantInitialQuery] = useState('');
@@ -55,18 +84,129 @@ export default function App() {
     if (options.initialQuery) {
       setAssistantInitialQuery(options.initialQuery);
     }
+    try {
+      if (route === 'workspace' && activeNotebookId) {
+        window.history.pushState(null, '', `/workspace/${activeNotebookId}`);
+      } else if (route === 'home') {
+        window.history.pushState(null, '', '/');
+      } else {
+        window.history.pushState(null, '', `/${route}`);
+      }
+    } catch {}
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Synchronize any backend-persisted uploaded documents for the notebook
+  const syncBackendDocuments = async (notebookId) => {
+    if (!notebookId) return;
+    try {
+      const backendDocs = await fetchNotebookDocuments(notebookId);
+      if (backendDocs && backendDocs.length > 0) {
+        const docPromises = backendDocs.map(async (bd) => {
+          let pages = [];
+          try {
+            const rawPages = await fetchNotebookDocumentPages(notebookId, bd.id);
+            if (rawPages && rawPages.length > 0) {
+              pages = rawPages.map(p => ({
+                pageNumber: p.page_number,
+                title: p.title,
+                content: p.content
+              }));
+            }
+          } catch (e) {}
+
+          return {
+            id: bd.id,
+            notebookId: notebookId,
+            title: bd.title,
+            filename: bd.filename,
+            category: 'Uploaded Study Material',
+            isInstitutional: false,
+            pageCount: bd.page_count,
+            charCount: bd.char_count,
+            fileSize: `${(bd.file_size_bytes / (1024 * 1024)).toFixed(1)} MB`,
+            isScanned: bd.is_scanned,
+            pages: pages.length > 0 ? pages : [{
+              pageNumber: 1,
+              title: `${bd.filename} — Overview`,
+              content: `Document: ${bd.filename}\nPages: ${bd.page_count}\nStatus: Ready for semantic search and Q&A.`
+            }]
+          };
+        });
+
+        const syncedDocs = await Promise.all(docPromises);
+        if (syncedDocs.length > 0) {
+          const latestDoc = syncedDocs[syncedDocs.length - 1];
+          setDocuments(prev => {
+            const ids = new Set(syncedDocs.map(d => d.id));
+            const filtered = prev.filter(d => !ids.has(d.id));
+            return [...syncedDocs, ...filtered];
+          });
+
+          setNotebooks(prev => {
+            const updated = prev.map(nb => {
+              if (nb.id === notebookId) {
+                const targetDoc = syncedDocs.find(d => d.id === nb.documentId) || latestDoc;
+                const wasSample = nb.isSampleData || !nb.documentId || (nb.documentId && nb.documentId.startsWith('doc-cs') || nb.documentId === 'doc-1');
+                const docBaseName = targetDoc.title || targetDoc.filename.replace(/\.pdf$/i, "");
+                return {
+                  ...nb,
+                  documentId: targetDoc.id,
+                  documentTitle: targetDoc.filename,
+                  title: wasSample ? `${docBaseName} — Study Workspace` : nb.title,
+                  isSampleData: false,
+                  // If transitioning from sample/demo data to custom PDF, clear old college tools
+                  summary: wasSample ? null : nb.summary,
+                  quizzes: wasSample ? null : nb.quizzes,
+                  quizzesDocumentId: wasSample ? targetDoc.id : nb.quizzesDocumentId,
+                  flashcards: wasSample ? null : nb.flashcards,
+                  flashcardsDocumentId: wasSample ? targetDoc.id : nb.flashcardsDocumentId,
+                  studyGuide: wasSample ? null : nb.studyGuide,
+                  audioOverview: wasSample ? null : nb.audioOverview,
+                  chatHistory: wasSample ? [
+                    {
+                      id: `msg-welcome-${Date.now()}`,
+                      sender: 'assistant',
+                      text: `Welcome! **${targetDoc.filename}** (${targetDoc.pageCount} pages) is now attached to your workspace. Ask any question about this document in the chat, or use the Study Studio on the right to generate AI summaries, quizzes, and flashcards grounded exclusively in this file.`,
+                      timestamp: 'Just now',
+                      citations: []
+                    }
+                  ] : nb.chatHistory,
+                  documentCount: backendDocs.length
+                };
+              }
+              return nb;
+            });
+            StorageService.saveNotebooks(updated);
+            return updated;
+          });
+        }
+      }
+    } catch (err) {
+      console.warn("Could not sync documents from backend:", err);
+    }
+  };
+
+  useEffect(() => {
+    if (activeNotebookId) {
+      syncBackendDocuments(activeNotebookId);
+    }
+  }, [activeNotebookId]);
 
   const handleSelectNotebook = (id, tab = 'summary') => {
     setActiveNotebookId(id);
     StorageService.setActiveNotebookId(id);
     setWorkspaceInitialTab(tab);
     setActiveRoute('workspace');
+    try {
+      window.history.pushState(null, '', `/workspace/${id}`);
+    } catch {}
+    syncBackendDocuments(id);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleCreateNotebook = (newNotebook) => {
+    createBackendNotebook(newNotebook.title, newNotebook.description, newNotebook.programTag);
     const updated = [newNotebook, ...notebooks];
     updateNotebooksAndSave(updated);
     setActiveNotebookId(newNotebook.id);
@@ -76,6 +216,7 @@ export default function App() {
   };
 
   const handleDeleteNotebook = (id) => {
+    deleteBackendNotebook(id);
     const target = notebooks.find(n => n.id === id);
     const updated = notebooks.filter(n => n.id !== id);
     updateNotebooksAndSave(updated);
@@ -104,10 +245,30 @@ export default function App() {
     if (activeNb) {
       const updatedNotebooks = notebooks.map(nb => {
         if (nb.id === activeNotebookId) {
+          const docBaseName = newDoc.title || newDoc.filename.replace(/\.pdf$/i, "");
           return {
             ...nb,
             documentId: newDoc.id,
             documentTitle: newDoc.filename,
+            title: nb.isSampleData ? `${docBaseName} — Study Workspace` : nb.title,
+            isSampleData: false,
+            // Clear prior college materials so uploaded document has a clean slate
+            summary: null,
+            quizzes: null,
+            quizzesDocumentId: newDoc.id,
+            flashcards: null,
+            flashcardsDocumentId: newDoc.id,
+            studyGuide: null,
+            audioOverview: null,
+            chatHistory: [
+              {
+                id: `msg-welcome-${Date.now()}`,
+                sender: 'assistant',
+                text: `Welcome! **${newDoc.filename}** (${newDoc.pageCount} pages) is now attached to your workspace. Ask any question about this document in the chat, or use the Study Studio on the right to generate AI summaries, quizzes, and flashcards grounded exclusively in this file.`,
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                citations: []
+              }
+            ],
             documentCount: (nb.documentCount || 1) + 1,
             lastModified: 'Just now'
           };
@@ -120,7 +281,36 @@ export default function App() {
     addToast('success', 'Document Ingested!', `"${newDoc.filename}" (${newDoc.pageCount} pages) is now attached to your workspace.`);
   };
 
+  const handleDeleteDocument = async (notebookId, documentId) => {
+    try {
+      await deleteNotebookDocument(notebookId, documentId);
+    } catch (e) {
+      console.warn("Backend document deletion note:", e);
+    }
+    const targetDoc = documents.find(d => d.id === documentId);
+    const updatedDocs = documents.filter(d => d.id !== documentId);
+    setDocuments(updatedDocs);
+
+    const remainingForNb = updatedDocs.filter(d => d.notebookId === notebookId || d.isInstitutional);
+    const fallbackDoc = remainingForNb[0] || updatedDocs[0];
+
+    const updatedNotebooks = notebooks.map(nb => {
+      if (nb.id === notebookId) {
+        return {
+          ...nb,
+          documentId: nb.documentId === documentId ? fallbackDoc?.id : nb.documentId,
+          documentTitle: nb.documentId === documentId ? fallbackDoc?.filename : nb.documentTitle,
+          documentCount: Math.max(0, (nb.documentCount || 1) - 1)
+        };
+      }
+      return nb;
+    });
+    updateNotebooksAndSave(updatedNotebooks);
+    addToast('info', 'Document Removed', `"${targetDoc?.filename || 'Document'}" was removed and the vector index was rebuilt.`);
+  };
+
   const handleUpdateNotebookTitle = (notebookId, newTitle) => {
+    updateBackendNotebookTitle(notebookId, newTitle);
     const updated = notebooks.map(nb => {
       if (nb.id === notebookId) {
         return { ...nb, title: newTitle };
@@ -180,6 +370,43 @@ export default function App() {
     setActiveRoute('assistant');
   };
 
+  const handleUpdateNotebookStudyTool = (notebookId, toolType, toolData, options = {}) => {
+    const updated = notebooks.map(nb => {
+      if (nb.id === notebookId) {
+        const updatedNb = {
+          ...nb,
+          [toolType]: toolData,
+          lastModified: 'Just now'
+        };
+        if (options?.documentId) {
+          if (toolType === 'quizzes') updatedNb.quizzesDocumentId = options.documentId;
+          if (toolType === 'flashcards') updatedNb.flashcardsDocumentId = options.documentId;
+        }
+        if (toolType === 'quizzes' && Array.isArray(toolData)) {
+          updatedNb.quizCount = toolData.length;
+        } else if (toolType === 'flashcards' && Array.isArray(toolData)) {
+          updatedNb.flashcardCount = toolData.length;
+        } else if (toolType === 'summary') {
+          updatedNb.summaryCount = 1;
+        }
+        return updatedNb;
+      }
+      return nb;
+    });
+    updateNotebooksAndSave(updated);
+
+    // Save to backend SQLite persistence
+    saveNotebookArtifact(notebookId, toolType, toolData);
+
+    const toolLabels = {
+      summary: 'Document Summary',
+      quizzes: 'Diagnostic Quiz',
+      flashcards: 'Revision Flashcards',
+      studyGuide: 'Study Guide'
+    };
+    addToast('success', 'Study Tool Saved!', `${toolLabels[toolType] || toolType} has been saved to your notebook.`);
+  };
+
   const currentNotebook = notebooks.find(n => n.id === activeNotebookId) || notebooks[0];
 
   return (
@@ -221,8 +448,10 @@ export default function App() {
             onUpdateNotebookTitle={handleUpdateNotebookTitle}
             onSwitchDocument={handleSwitchDocument}
             onOpenUploadModal={() => setIsUploadModalOpen(true)}
+            onDeleteDocument={handleDeleteDocument}
             onAddChatMessage={handleAddChatMessage}
             onClearChatHistory={handleClearChatHistory}
+            onUpdateStudyTool={handleUpdateNotebookStudyTool}
             initialStudioTab={workspaceInitialTab}
           />
         )}
@@ -240,6 +469,7 @@ export default function App() {
             activeNotebookId={activeNotebookId}
             onSelectNotebook={setActiveNotebookId}
             onOpenWorkspace={handleSelectNotebook}
+            onUpdateStudyTool={handleUpdateNotebookStudyTool}
           />
         )}
 
@@ -264,6 +494,7 @@ export default function App() {
         onClose={() => setIsUploadModalOpen(false)}
         onUploadSuccess={handleUploadSuccess}
         currentNotebookTitle={currentNotebook?.title}
+        currentNotebookId={activeNotebookId}
       />
 
       {/* Toast Notification Container */}

@@ -19,8 +19,10 @@ export default function WorkspaceView({
   onUpdateNotebookTitle, 
   onSwitchDocument, 
   onOpenUploadModal,
+  onDeleteDocument,
   onAddChatMessage,
   onClearChatHistory,
+  onUpdateStudyTool,
   initialStudioTab = 'summary'
 }) {
   const [highlightedCitation, setHighlightedCitation] = useState(null);
@@ -45,6 +47,14 @@ export default function WorkspaceView({
 
   const handleCitationClick = (citation) => {
     setHighlightedCitation(citation);
+    if (citation.docName) {
+      const targetDoc = allDocuments.find(d => 
+        d.filename === citation.docName || d.title === citation.docName
+      );
+      if (targetDoc && targetDoc.id !== notebook.documentId) {
+        onSwitchDocument(notebook.id, targetDoc.id);
+      }
+    }
     // If on mobile/tablet, switch to document view so student sees highlighted page
     if (window.innerWidth < 1024) {
       setMobileActivePanel('doc');
@@ -156,6 +166,7 @@ export default function WorkspaceView({
             allDocuments={allDocuments}
             onSwitchDocument={(docId) => onSwitchDocument(notebook.id, docId)}
             onOpenUpload={onOpenUploadModal}
+            onDeleteDocument={onDeleteDocument ? (docId) => onDeleteDocument(notebook.id, docId) : undefined}
             highlightedPage={highlightedCitation?.page}
             highlightedText={highlightedCitation?.label}
           />
@@ -184,6 +195,7 @@ export default function WorkspaceView({
             notebook={notebook}
             activeDocument={activeDocument}
             onCitationClick={handleCitationClick}
+            onUpdateStudyTool={onUpdateStudyTool}
             initialTab={initialStudioTab}
           />
         </section>

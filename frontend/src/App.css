@@ -367,6 +367,7 @@
   color: var(--iitp-gold-400);
   background: linear-gradient(135deg, #fce99f 0%, #d4af37 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
@@ -1331,29 +1332,32 @@
 .doc-canvas-viewport {
   flex: 1;
   overflow-y: auto;
-  padding: 20px 14px;
+  padding: 24px 16px;
   background: #cbd5e1;
   display: flex;
   justify-content: center;
+  align-items: flex-start;
 }
 
 .doc-page-sheet {
   background: #ffffff;
   width: 100%;
-  max-width: 500px;
-  min-height: 650px;
-  padding: 30px 24px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-  border-radius: 4px;
+  max-width: 680px;
+  min-height: 850px;
+  padding: 34px 28px;
+  box-shadow: 0 4px 24px rgba(15, 34, 64, 0.12);
+  border: 1px solid rgba(15, 34, 64, 0.08);
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
 }
 
 .sheet-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
   padding-bottom: 8px;
   border-bottom: 1.5px solid #e2e8f0;
 }
@@ -1366,26 +1370,208 @@
 
 .sheet-body-text {
   flex: 1;
-  font-size: 0.85rem;
-  line-height: 1.65;
+  font-size: 0.9rem;
+  line-height: 1.75;
   color: #1e293b;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .sheet-paragraph {
-  padding: 6px 8px;
+  margin: 0;
+  padding: 4px 6px;
   border-radius: 4px;
-  transition: all 0.3s ease;
+  transition: all 0.25s ease;
+  line-height: 1.75;
+  color: #334155;
 }
 
-.citation-active-glow {
-  background: #fef08a !important;
-  color: #713f12 !important;
-  border-left: 3px solid var(--iitp-gold-600);
-  box-shadow: 0 0 14px rgba(212, 175, 55, 0.5);
-  animation: pulseSlow 2s infinite;
+/* Academic Reader Blocks */
+.doc-section-heading {
+  margin: 10px 0 4px 0;
+  padding: 8px 12px;
+  background: linear-gradient(135deg, rgba(15, 34, 64, 0.05) 0%, rgba(212, 175, 55, 0.08) 100%);
+  border-left: 3px solid var(--iitp-navy-800);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.doc-section-heading h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--iitp-navy-900);
+  letter-spacing: -0.01em;
+}
+
+.doc-heading-badge {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  font-weight: 700;
+  padding: 2px 6px;
+  background: var(--iitp-navy-800);
+  color: #ffffff;
+  border-radius: 4px;
+  letter-spacing: 0.05em;
+}
+
+.doc-lead-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.lead-accent-bar {
+  width: 3px;
+  height: 14px;
+  background: var(--iitp-gold-600);
+  border-radius: 2px;
+}
+
+.doc-lead-title h5 {
+  margin: 0;
+  font-size: 0.885rem;
+  font-weight: 700;
+  color: var(--iitp-navy-900);
+}
+
+.doc-bullet-list {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.doc-bullet-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  transition: all 0.2s ease;
+}
+
+.doc-bullet-item:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.bullet-dot {
+  color: var(--iitp-gold-600);
+  font-size: 1.15rem;
+  line-height: 1.25;
+  font-weight: 800;
+  user-select: none;
+}
+
+.bullet-text {
+  flex: 1;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: #334155;
+}
+
+.doc-figure-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 4px 0;
+}
+
+.doc-feature-grid-wrapper {
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  margin: 6px 0;
+}
+
+.doc-feature-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--iitp-navy-900);
+  margin-bottom: 8px;
+}
+
+.doc-features-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.doc-feature-pill {
+  font-size: 0.75rem;
+  padding: 3px 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  color: var(--iitp-navy-900);
+  font-weight: 500;
+}
+
+.doc-code-block {
+  padding: 10px 14px;
+  background: #0f172a;
+  border-radius: 6px;
+  color: #e2e8f0;
+  margin: 6px 0;
+}
+
+.code-block-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.doc-symbol-code {
+  display: block;
+  color: #38bdf8;
+  word-break: break-all;
+  line-height: 1.5;
+}
+
+/* Citation Highlighting */
+.citation-highlight {
+  background: #fef08a;
+  color: #713f12;
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.item-citation-active {
+  border-left: 3px solid var(--iitp-gold-600) !important;
+  background: #fffbeb !important;
+  border-color: #fde68a !important;
+  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.15) !important;
+}
+
+.paragraph-citation-active {
+  border-left: 3px solid var(--iitp-gold-600) !important;
+  background: #fffbeb !important;
+  padding: 6px 10px !important;
+  border-radius: 4px;
 }
 
 .sheet-footer {

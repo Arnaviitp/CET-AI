@@ -18,18 +18,26 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
     { value: 'General', label: 'Custom Academic Research' }
   ];
 
+  const selectedDoc = availableDocuments.find(d => d.id === selectedDocId) || availableDocuments[0];
+
+  const handleSelectDoc = (doc) => {
+    setSelectedDocId(doc.id);
+    if (!title.trim()) {
+      const cleanDocTitle = doc.filename.replace('.pdf', '').replace(/[-_]/g, ' ');
+      setTitle(`${cleanDocTitle.charAt(0).toUpperCase() + cleanDocTitle.slice(1)} Study Session`);
+    }
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!title.trim()) {
-      setError('Please provide a title for your study notebook.');
-      return;
-    }
-
-    const selectedDoc = availableDocuments.find(d => d.id === selectedDocId) || availableDocuments[0];
+    
+    // Smart title resolution: user typed title -> topic -> clean document name -> default
+    const docCleanName = selectedDoc ? selectedDoc.filename.replace('.pdf', '').replace(/[-_]/g, ' ') : 'Academic Study';
+    const effectiveTitle = title.trim() || topic.trim() || `${docCleanName.charAt(0).toUpperCase() + docCleanName.slice(1)} Session`;
 
     const newNotebook = {
       id: `nb-${Date.now()}`,
-      title: title.trim(),
+      title: effectiveTitle,
       programTag,
       topic: topic.trim() || 'Curriculum Revision & Notes',
       documentId: selectedDoc?.id || 'doc-aics-curriculum',
@@ -45,7 +53,7 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
         {
           id: `msg-${Date.now()}`,
           sender: 'assistant',
-          text: `Welcome to **${title.trim()}**! I am your CET AI study copilot, grounded in **${selectedDoc?.title || 'your syllabus'}**. You can ask me questions about courses, evaluation rules, or generate flashcards and quizzes using the Study Studio panel on the right.`,
+          text: `Welcome to **${effectiveTitle}**! I am your CET AI study copilot, grounded in **${selectedDoc?.title || 'your syllabus'}**. You can ask me questions about courses, evaluation rules, or generate flashcards and quizzes using the Study Studio panel on the right.`,
           citations: [
             { docName: selectedDoc?.filename || "AICS_Curriculum_2024.pdf", page: 1, label: `${selectedDoc?.filename || "Curriculum"}, Page 1` }
           ],
@@ -53,7 +61,7 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
         }
       ],
       summary: {
-        executiveSummary: `This notebook tracks study materials for ${title.trim()} under the ${programTag} program. Key topics focus on rigorous comprehension, formula mastery, and syllabus requirements.`,
+        executiveSummary: `This notebook tracks study materials for ${effectiveTitle} under the ${programTag} program. Key topics focus on rigorous comprehension, formula mastery, and syllabus requirements.`,
         keyConcepts: [
           { term: "Core Competency", definition: "Foundational mastery of theoretical constructs and empirical implementations required by IIT Patna CET." },
           { term: "Continuous Evaluation", definition: "40% weightage allocated to in-semester quizzes, mid-term examinations, and laboratory assignments." }
@@ -69,7 +77,7 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
       quizzes: [
         {
           id: `q-${Date.now()}-1`,
-          question: `What is the minimum attendance threshold required by IIT Patna CET to appear in the end-semester examination for ${title.trim()}?`,
+          question: `What is the minimum attendance threshold required by IIT Patna CET to appear in the end-semester examination for ${effectiveTitle}?`,
           options: ["A) 60%", "B) 70%", "C) 75%", "D) 85%"],
           correctAnswer: 2,
           explanation: "Regulation 4 mandates minimum 75% verified attendance to earn credit eligibility.",
@@ -93,7 +101,7 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
         {
           id: `fc-${Date.now()}-1`,
           category: programTag,
-          front: `What is the primary focus of this notebook: ${title.trim()}?`,
+          front: `What is the primary focus of this notebook: ${effectiveTitle}?`,
           back: `Focused on ${topic.trim() || programTag} coursework, self-assessment quizzes, and grounded document exploration.`,
           source: selectedDoc?.filename || "Curriculum Handbook",
           isMastered: false
@@ -108,7 +116,7 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
         }
       ],
       studyGuide: {
-        title: `Study Guide: ${title.trim()}`,
+        title: `Study Guide: ${effectiveTitle}`,
         targetExam: "End-Semester Examination",
         units: [
           {
@@ -121,10 +129,10 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
         ]
       },
       audioOverview: {
-        title: `Audio Overview: ${title.trim()}`,
+        title: `Audio Overview: ${effectiveTitle}`,
         duration: "2:15",
         speaker: "CET AI Academic Speaker",
-        script: `Hello and welcome to your custom study session for ${title.trim()}. In this audio summary, we review the fundamental concepts from your course documents. Make sure to complete the interactive quiz to reinforce your active recall!`,
+        script: `Hello and welcome to your custom study session for ${effectiveTitle}. In this audio summary, we review the fundamental concepts from your course documents. Make sure to complete the interactive quiz to reinforce your active recall!`,
         audioUrl: "https://actions.google.com/sounds/v1/science/digital_technology_pulse.ogg"
       }
     };
@@ -212,7 +220,7 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
                 <div 
                   key={doc.id}
                   className={`doc-select-option ${isSelected ? 'selected' : ''}`}
-                  onClick={() => setSelectedDocId(doc.id)}
+                  onClick={() => handleSelectDoc(doc)}
                 >
                   <div className="doc-select-radio">
                     {isSelected && <Check size={12} className="text-white" />}

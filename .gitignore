@@ -13,6 +13,11 @@ backend/.env.*
 *.sqlite3
 backend/cet_ai.db
 
+# User uploaded files & test PDFs
+backend/uploads/*
+!backend/uploads/.gitkeep
+*.pdf
+
 # Python
 __pycache__/
 *.py[cod]

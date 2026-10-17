@@ -18,7 +18,8 @@ export default function StudyToolsHubView({
   notebooks = [], 
   activeNotebookId, 
   onSelectNotebook,
-  onOpenWorkspace 
+  onOpenWorkspace,
+  onUpdateStudyTool
 }) {
   const [selectedTool, setSelectedTool] = useState('quiz');
   const [currentNotebookId, setCurrentNotebookId] = useState(activeNotebookId || notebooks[0]?.id);
@@ -147,6 +148,10 @@ export default function StudyToolsHubView({
               <QuizView 
                 quizzes={activeNotebook?.quizzes} 
                 onCitationClick={() => onOpenWorkspace(activeNotebook?.id, 'quiz')}
+                notebookId={activeNotebook?.id}
+                documentId={activeNotebook?.documentId}
+                documentTitle={activeNotebook?.documentTitle}
+                onSaveQuizzes={(quizData) => onUpdateStudyTool?.(activeNotebook?.id, 'quizzes', quizData)}
               />
             )}
 
@@ -154,6 +159,10 @@ export default function StudyToolsHubView({
               <FlashcardView 
                 flashcards={activeNotebook?.flashcards} 
                 onCitationClick={() => onOpenWorkspace(activeNotebook?.id, 'flashcards')}
+                notebookId={activeNotebook?.id}
+                documentId={activeNotebook?.documentId}
+                documentTitle={activeNotebook?.documentTitle}
+                onSaveFlashcards={(cardsData) => onUpdateStudyTool?.(activeNotebook?.id, 'flashcards', cardsData)}
               />
             )}
 
@@ -161,6 +170,9 @@ export default function StudyToolsHubView({
               <SummaryView 
                 summary={activeNotebook?.summary} 
                 documentTitle={activeNotebook?.documentTitle} 
+                notebookId={activeNotebook?.id}
+                documentId={activeNotebook?.documentId}
+                onSaveSummary={(summaryData) => onUpdateStudyTool?.(activeNotebook?.id, 'summary', summaryData)}
               />
             )}
 
@@ -168,6 +180,10 @@ export default function StudyToolsHubView({
               <StudyGuideView 
                 studyGuide={activeNotebook?.studyGuide} 
                 notebookTitle={activeNotebook?.title} 
+                notebookId={activeNotebook?.id}
+                documentId={activeNotebook?.documentId}
+                documentTitle={activeNotebook?.documentTitle}
+                onSaveStudyGuide={(guideData) => onUpdateStudyTool?.(activeNotebook?.id, 'studyGuide', guideData)}
               />
             )}
 

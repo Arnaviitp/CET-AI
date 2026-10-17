@@ -10,6 +10,7 @@ from .database import init_db
 from .middleware.rate_limiter import RateLimiterMiddleware
 from .routes.chat import router as chat_router
 from .routes.knowledge import router as knowledge_router
+from .routes.notebooks import router as notebooks_router
 from .services.knowledge_base import knowledge_base_service
 
 # Configure logging
@@ -57,6 +58,7 @@ app.add_middleware(
 # Include API Routers
 app.include_router(chat_router)
 app.include_router(knowledge_router)
+app.include_router(notebooks_router)
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):

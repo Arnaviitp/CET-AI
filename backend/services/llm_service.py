@@ -2,7 +2,7 @@ import asyncio
 import logging
 import os
 import requests
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any, Tuple, Optional
 from ..config import settings
 from ..models.schemas import Citation
 
@@ -56,16 +56,17 @@ class LLMService:
             )
         return "\n\n".join(context_parts)
 
-    def _call_gemini(self, prompt: str) -> str:
+    def _call_gemini(self, prompt: str, system_prompt: Optional[str] = None) -> str:
         """Synchronous Gemini generation call executed in thread pool."""
         if not self._gemini_client:
             raise ValueError("Gemini client not initialized")
-        response = self._gemini_client.generate_content(prompt)
+        full_p = f"{system_prompt}\n\n{prompt}" if system_prompt else prompt
+        response = self._gemini_client.generate_content(full_p)
         if response and response.text:
             return response.text
         raise RuntimeError("Empty response received from Gemini API")
 
-    def _call_openrouter(self, prompt: str) -> str:
+    def _call_openrouter(self, prompt: str, system_prompt: Optional[str] = None) -> str:
         """Synchronous OpenRouter generation call executed in thread pool."""
         if not settings.OPENROUTER_API_KEY:
             raise ValueError("OpenRouter API key not configured")
@@ -79,11 +80,11 @@ class LLMService:
         payload = {
             "model": settings.OPENROUTER_MODEL,
             "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": system_prompt or SYSTEM_PROMPT},
                 {"role": "user", "content": prompt}
             ],
             "temperature": 0.2,
-            "max_tokens": 1200
+            "max_tokens": 2048
         }
         res = requests.post(
             "https://openrouter.ai/api/v1/chat/completions",
@@ -96,6 +97,38 @@ class LLMService:
             return data["choices"][0]["message"]["content"]
         else:
             raise RuntimeError(f"OpenRouter returned HTTP {res.status_code}: {res.text[:200]}")
+
+    async def generate_completion(self, prompt: str, system_prompt: Optional[str] = None) -> Tuple[str, str]:
+        """
+        Attempts Primary (Gemini) -> Secondary (OpenRouter) -> raises RuntimeError if both unavailable.
+        Returns (raw_text, engine_name).
+        """
+        loop = asyncio.get_running_loop()
+        
+        if self._gemini_client:
+            try:
+                ans_text = await asyncio.wait_for(
+                    loop.run_in_executor(None, self._call_gemini, prompt, system_prompt),
+                    timeout=settings.LLM_TIMEOUT_SECONDS
+                )
+                if ans_text and ans_text.strip():
+                    engine = self.model_name if self.model_name.startswith("gemini") else f"gemini-{self.model_name}"
+                    return ans_text.strip(), engine
+            except Exception as e:
+                logger.warning(f"Primary provider (Gemini) failed: {e}. Trying secondary provider.")
+
+        if settings.OPENROUTER_API_KEY:
+            try:
+                ans_text = await asyncio.wait_for(
+                    loop.run_in_executor(None, self._call_openrouter, prompt, system_prompt),
+                    timeout=settings.LLM_TIMEOUT_SECONDS
+                )
+                if ans_text and ans_text.strip():
+                    return ans_text.strip(), f"openrouter-{settings.OPENROUTER_MODEL}"
+            except Exception as e:
+                logger.warning(f"Secondary provider (OpenRouter) failed: {e}.")
+
+        raise RuntimeError("No LLM provider available or responding.")
 
     def _build_grounded_fallback_response(
         self,
@@ -282,4 +315,179 @@ class LLMService:
         confidence = "medium" if had_remote_apis else "high"
         return response_text, citations, confidence, engine_name
 
+    def _format_notebook_context(self, retrieved_chunks: List[Dict[str, Any]]) -> str:
+        """Formats user document chunks inside defensive untrusted data boundaries."""
+        context_parts = []
+        for i, chunk in enumerate(retrieved_chunks, 1):
+            doc_name = chunk.get("filename") or chunk.get("document_title") or "Document"
+            page = chunk.get("page_number", 1)
+            text = chunk.get("text", "")
+            context_parts.append(
+                f"[PASSAGE {i}] (Document: {doc_name}, Page: {page})\n{text}"
+            )
+        return "\n\n".join(context_parts)
+
+    def _build_notebook_fallback_response(
+        self,
+        query: str,
+        retrieved_chunks: List[Dict[str, Any]],
+        has_sufficient_context: bool,
+        notebook_title: str = ""
+    ) -> str:
+        """Deterministic, grounded response constructed directly from retrieved excerpts."""
+        if not has_sufficient_context or not retrieved_chunks:
+            return (
+                f"The uploaded study materials in this notebook do not contain information to answer your question regarding:\n\n"
+                f"> \"{query}\"\n\n"
+                f"**Suggestions:**\n"
+                f"• Verify that the relevant lecture notes, textbook chapter, or handout PDF is uploaded to this notebook.\n"
+                f"• Ensure the uploaded PDF contains selectable text (not an image-only scan without OCR)."
+            )
+
+        lines = [f"Based on your uploaded study materials in **{notebook_title or 'this notebook'}**:\n"]
+        seen_passages = set()
+        for chunk in retrieved_chunks:
+            doc_name = chunk.get("filename") or chunk.get("document_title") or "Study Document"
+            page = chunk.get("page_number", 1)
+            text = chunk.get("text", "").strip()
+            key = f"{doc_name}-p{page}"
+            if key in seen_passages:
+                continue
+            seen_passages.add(key)
+            lines.append(f"### From {doc_name} (Page {page}):\n{text}\n")
+
+        lines.append("\n**Sources Cited:**")
+        for chunk in retrieved_chunks:
+            doc_name = chunk.get("filename") or chunk.get("document_title") or "Document"
+            page = chunk.get("page_number", 1)
+            lines.append(f"• [{doc_name}, Page {page}]")
+
+        return "\n".join(lines)
+
+    async def generate_notebook_answer(
+        self,
+        query: str,
+        retrieved_chunks: List[Dict[str, Any]],
+        has_sufficient_context: bool,
+        chat_history: Optional[List[Dict[str, str]]] = None,
+        notebook_title: str = ""
+    ) -> Tuple[str, List[Citation], str, str]:
+        """
+        Answers student questions grounded strictly in their uploaded notebook documents.
+        Enforces prompt injection resistance and accurate source citations.
+        """
+        # Convert chunks to citations
+        citations = []
+        for c in retrieved_chunks:
+            doc_name = c.get("filename") or c.get("document_title") or "Study Material"
+            page_num = c.get("page_number", 1)
+            citations.append(Citation(
+                doc_title=doc_name,
+                source_url=f"#page-{page_num}",
+                page=page_num,
+                retrieval_date="User Document",
+                label=f"{doc_name}, Page {page_num}",
+                snippet=c.get("snippet") or c.get("text", "")[:200]
+            ))
+
+        # Check sufficiency
+        if not has_sufficient_context or not retrieved_chunks:
+            fallback = self._build_notebook_fallback_response(
+                query=query,
+                retrieved_chunks=[],
+                has_sufficient_context=False,
+                notebook_title=notebook_title
+            )
+            return fallback, [], "none", "retriever-filter"
+
+        # Format defensive untrusted context
+        context_str = self._format_notebook_context(retrieved_chunks)
+        
+        # Format recent chat history if follow-up
+        history_str = ""
+        if chat_history:
+            recent_turns = chat_history[-6:]
+            formatted_turns = []
+            for t in recent_turns:
+                sender = "Student" if t.get("sender") == "user" else "Assistant"
+                formatted_turns.append(f"{sender}: {t.get('text', '')}")
+            if formatted_turns:
+                history_str = "\n--- RECENT NOTEBOOK CONVERSATION HISTORY ---\n" + "\n".join(formatted_turns) + "\n"
+
+        copilot_system_prompt = (
+            f"You are an AI Academic Study Assistant analyzing the document '{notebook_title}'. "
+            f"Answer questions using ONLY information found in the uploaded document passages provided. "
+            f"Do NOT reference unrelated institutional policies, university portals, or unmentioned courses."
+        )
+
+        prompt = (
+            f"You are an AI Study Assistant analyzing the uploaded document '{notebook_title}'.\n\n"
+            f"<<<STUDENT_DOCUMENT_CONTEXT_START>>>\n"
+            f"{context_str}\n"
+            f"<<<STUDENT_DOCUMENT_CONTEXT_END>>>\n"
+            f"{history_str}\n"
+            f"--- STUDENT QUESTION ---\n"
+            f"{query}\n\n"
+            f"INSTRUCTIONS:\n"
+            f"1. Answer using ONLY information found in the document context above.\n"
+            f"2. Cite your sources in the text using format [DocumentName, Page X].\n"
+            f"3. If the document passages do NOT contain the answer, say clearly: "
+            f"'The uploaded document does not contain information to answer this question.'\n"
+            f"4. Format with clean Markdown headings (###), bold terms, and bullet points."
+        )
+
+        loop = asyncio.get_running_loop()
+
+        # Try Gemini
+        if self._gemini_client:
+            try:
+                ans_text = await asyncio.wait_for(
+                    loop.run_in_executor(None, self._call_gemini, prompt, copilot_system_prompt),
+                    timeout=settings.LLM_TIMEOUT_SECONDS
+                )
+                if ans_text and ans_text.strip():
+                    is_unsupported = any(p in ans_text.lower() for p in [
+                        "do not contain information", "does not contain information",
+                        "cannot find", "no information", "not found in the provided"
+                    ])
+                    return (
+                        ans_text.strip(),
+                        [] if is_unsupported else citations,
+                        "none" if is_unsupported else "high",
+                        self.model_name
+                    )
+            except Exception as e:
+                logger.warning(f"Gemini generation error in notebook QA: {e}. Trying secondary provider.")
+
+        # Try OpenRouter
+        if settings.OPENROUTER_API_KEY:
+            try:
+                ans_text = await asyncio.wait_for(
+                    loop.run_in_executor(None, self._call_openrouter, prompt, copilot_system_prompt),
+                    timeout=settings.LLM_TIMEOUT_SECONDS
+                )
+                if ans_text and ans_text.strip():
+                    is_unsupported = any(p in ans_text.lower() for p in [
+                        "do not contain information", "does not contain information",
+                        "cannot find", "no information", "not found in the provided"
+                    ])
+                    return (
+                        ans_text.strip(),
+                        [] if is_unsupported else citations,
+                        "none" if is_unsupported else "high",
+                        f"openrouter-{settings.OPENROUTER_MODEL}"
+                    )
+            except Exception as e:
+                logger.warning(f"OpenRouter generation error in notebook QA: {e}. Using deterministic fallback.")
+
+        # Deterministic grounded fallback
+        fallback = self._build_notebook_fallback_response(
+            query=query,
+            retrieved_chunks=retrieved_chunks,
+            has_sufficient_context=True,
+            notebook_title=notebook_title
+        )
+        return fallback, citations, "medium", "grounded-document-engine"
+
 llm_service = LLMService()
+

@@ -43,7 +43,7 @@ class Settings:
     
     # LLM Settings: Primary (Google Gemini)
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
-    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     LLM_TIMEOUT_SECONDS: int = int(os.getenv("LLM_TIMEOUT_SECONDS", "12"))
     
     # LLM Settings: Secondary / Multi-provider (OpenRouter)
@@ -58,6 +58,9 @@ class Settings:
     MIN_QUERY_LENGTH: int = 1
     
     # File locations
+    DATA_DIR: Path = DATA_DIR
+    UPLOADS_DIR: Path = UPLOADS_DIR
+    STATIC_DIR: Path = STATIC_DIR
     KNOWLEDGE_BASE_FILE: Path = DATA_DIR / "cet_knowledge.json"
     DATABASE_FILE: Path = BASE_DIR / "cet_ai.db"
     

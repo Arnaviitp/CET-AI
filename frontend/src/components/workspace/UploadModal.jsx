@@ -6,17 +6,20 @@ import {
   CheckCircle2, 
   AlertCircle, 
   Loader2, 
-  BookOpen
+  BookOpen,
+  AlertTriangle
 } from 'lucide-react';
 import { PRELOADED_DOCUMENTS } from '../../data/cetData';
+import { uploadNotebookDocument, fetchNotebookDocumentPages } from '../../services/api';
 
-export default function UploadModal({ isOpen, onClose, onUploadSuccess, currentNotebookTitle }) {
+export default function UploadModal({ isOpen, onClose, onUploadSuccess, currentNotebookTitle, currentNotebookId = 'nb-aics-dsa' }) {
   const [dragActive, setDragActive] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [uploadState, setUploadState] = useState('idle'); // 'idle' | 'uploading' | 'processing' | 'done' | 'error'
   const [progress, setProgress] = useState(0);
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [scanWarning, setScanWarning] = useState('');
   const fileInputRef = useRef(null);
 
   const resetState = () => {
@@ -25,6 +28,7 @@ export default function UploadModal({ isOpen, onClose, onUploadSuccess, currentN
     setProgress(0);
     setStatusMessage('');
     setErrorMessage('');
+    setScanWarning('');
   };
 
   const handleClose = () => {
@@ -32,8 +36,9 @@ export default function UploadModal({ isOpen, onClose, onUploadSuccess, currentN
     onClose();
   };
 
-  const validateAndProcessFile = (file) => {
+  const validateAndProcessFile = async (file) => {
     setErrorMessage('');
+    setScanWarning('');
     if (!file) return;
 
     // Check extension
@@ -43,16 +48,16 @@ export default function UploadModal({ isOpen, onClose, onUploadSuccess, currentN
       return;
     }
 
-    // Check size limit: 15MB
-    const maxSizeBytes = 15 * 1024 * 1024;
+    // Check size limit: 50MB
+    const maxSizeBytes = 50 * 1024 * 1024;
     if (file.size > maxSizeBytes) {
-      setErrorMessage(`File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Maximum allowed size is 15 MB.`);
+      setErrorMessage(`File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Maximum allowed size is 50 MB.`);
       setUploadState('error');
       return;
     }
 
     setSelectedFile(file);
-    startSimulatedIngestion(file.name, file.size);
+    await startRealIngestion(file);
   };
 
   const handleDrag = (e) => {
@@ -87,69 +92,100 @@ export default function UploadModal({ isOpen, onClose, onUploadSuccess, currentN
       isPreloaded: true,
       data: preloadedDoc
     });
-    startSimulatedIngestion(preloadedDoc.filename, 2 * 1024 * 1024, preloadedDoc);
+    setUploadState('done');
+    setProgress(100);
+    setStatusMessage('Official handbook ready in workspace!');
+    setTimeout(() => {
+      onUploadSuccess(preloadedDoc);
+      handleClose();
+    }, 600);
   };
 
-  const startSimulatedIngestion = (fileName, fileSize, preloadedDoc = null) => {
+  const startRealIngestion = async (file) => {
     setUploadState('uploading');
-    setProgress(15);
-    setStatusMessage('Uploading PDF to staging repository...');
+    setProgress(20);
+    setStatusMessage('Validating and streaming PDF to CET AI backend...');
 
-    setTimeout(() => {
-      setProgress(45);
-      setUploadState('processing');
-      setStatusMessage('Extracting pages, headings, and token streams...');
+    // Smooth ticker so the user gets real-time responsive visual feedback
+    const progressTimer = setInterval(() => {
+      setProgress(prev => {
+        if (prev < 40) return prev + 10;
+        if (prev < 70) {
+          setStatusMessage('Extracting pages & text structure via PyMuPDF...');
+          return prev + 6;
+        }
+        if (prev < 90) {
+          setStatusMessage('Indexing chunks in isolated FAISS vector space...');
+          return prev + 4;
+        }
+        return prev;
+      });
+    }, 200);
+
+    try {
+      const uploadResult = await uploadNotebookDocument(currentNotebookId, file);
+      clearInterval(progressTimer);
+      
+      setProgress(95);
+      setStatusMessage(`Vectorized ${uploadResult.chunks_indexed} chunks in FAISS index...`);
+
+      // Fetch real extracted pages
+      let pages = [];
+      try {
+        const rawPages = await fetchNotebookDocumentPages(currentNotebookId, uploadResult.document_id);
+        if (rawPages && rawPages.length > 0) {
+          pages = rawPages.map(p => ({
+            pageNumber: p.page_number,
+            title: p.title,
+            content: p.content
+          }));
+        }
+      } catch (err) {
+        console.warn("Could not fetch page details:", err);
+      }
+
+      if (pages.length === 0) {
+        // Fallback placeholder page
+        pages = [{
+          pageNumber: 1,
+          title: `${uploadResult.filename} — Overview`,
+          content: `Document: ${uploadResult.filename}\nPages: ${uploadResult.page_count}\nChunks indexed: ${uploadResult.chunks_indexed}\nStatus: Ready for semantic search and Q&A.`
+        }];
+      }
+
+      const newDoc = {
+        id: uploadResult.document_id,
+        notebookId: currentNotebookId,
+        title: uploadResult.title,
+        filename: uploadResult.filename,
+        category: 'Uploaded Study Material',
+        isInstitutional: false,
+        pageCount: uploadResult.page_count,
+        charCount: uploadResult.char_count,
+        fileSize: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+        isScanned: uploadResult.is_scanned,
+        scanWarning: uploadResult.scan_warning,
+        pages: pages
+      };
+
+      setProgress(100);
+      setUploadState('done');
+      if (uploadResult.scan_warning) {
+        setScanWarning(uploadResult.scan_warning);
+      }
+      setStatusMessage(`Successfully indexed ${uploadResult.page_count} pages and ${uploadResult.chunks_indexed} vector chunks!`);
 
       setTimeout(() => {
-        setProgress(85);
-        setStatusMessage('Generating 500-token chunks and dense embeddings...');
+        onUploadSuccess(newDoc);
+        handleClose();
+      }, 900);
 
-        setTimeout(() => {
-          setProgress(100);
-          setUploadState('done');
-          setStatusMessage('Document successfully indexed and grounded in workspace!');
-
-          // Create document object
-          const newDoc = preloadedDoc || {
-            id: `doc-custom-${Date.now()}`,
-            title: fileName.replace('.pdf', '').replace(/_/g, ' '),
-            filename: fileName,
-            category: 'User Uploaded Material',
-            isInstitutional: false,
-            pageCount: 4,
-            fileSize: `${(fileSize / (1024 * 1024)).toFixed(1)} MB`,
-            pages: [
-              {
-                pageNumber: 1,
-                title: `${fileName} — Executive Abstract`,
-                content: `DOCUMENT: ${fileName}\nSOURCE: User Uploaded Study Material for CET AI\nSTATUS: Ingested and Vectorized into Knowledge Index\n\n1. INTRODUCTION & SCOPE\nThis document has been parsed into the active CET AI study workspace. The system extracted text blocks, table headings, and mathematical formulations for semantic retrieval.\n\n2. KEY THEMES IDENTIFIED\n• Section 1 covers baseline concepts, architectural principles, and prerequisite knowledge.\n• Section 2 contains analytical equations and problem solving methods.\n• Section 3 discusses empirical findings, benchmark comparisons, and conclusion notes.`
-              },
-              {
-                pageNumber: 2,
-                title: "Theoretical Formulations & Core Rules",
-                content: `THEORETICAL DERIVATIONS & CORE THEOREMS:\n\n• Core Axiom 1: The system enforces consistent internal state transitions with deterministic error bounds.\n• Formula: Quality Score Q = (SUM w_i * c_i) / sqrt(N), establishing standardized evaluation metrics.\n• Operational Constraint: All lab experiments must register verified execution parameters within tolerances.`
-              },
-              {
-                pageNumber: 3,
-                title: "Empirical Analysis & Case Observations",
-                content: `EMPIRICAL ANALYSIS & EVALUATION:\n\nTesting across multiple cohort samples indicates strong performance across all test metrics:\n• Test Scenario A: Benchmark response latency 120ms.\n• Test Scenario B: Citation recall rate 98.4% grounded in source text.\n• Key Recommendation: Implement regular diagnostic quizzes and flashcard drills to maximize active recall.`
-              },
-              {
-                pageNumber: 4,
-                title: "Summary & Exam Revision Pointers",
-                content: `EXAM REVISION ANCHORS & SUMMARY:\n\n1. Re-read foundational definitions from Page 1.\n2. Ensure mathematical mastery of the Quality Score formula on Page 2.\n3. Compare empirical outcomes with baseline expectations for discussion sections.`
-              }
-            ]
-          };
-
-          setTimeout(() => {
-            onUploadSuccess(newDoc);
-            handleClose();
-          }, 800);
-
-        }, 700);
-      }, 700);
-    }, 600);
+    } catch (err) {
+      clearInterval(progressTimer);
+      console.error("Upload failed:", err);
+      setErrorMessage(err.message || "Failed to process document on backend.");
+      setUploadState('error');
+    }
   };
 
   return (
@@ -191,11 +227,12 @@ export default function UploadModal({ isOpen, onClose, onUploadSuccess, currentN
               </div>
               <h4 className="dropzone-title">Click to upload or drag & drop PDF</h4>
               <p className="dropzone-subtitle">
-                Supports syllabus PDFs, lecture slides, academic handouts, or notes (Maximum 15 MB)
+                Supports syllabus PDFs, lecture slides, academic textbooks, or notes (Maximum 50 MB, up to 500 pages)
               </p>
               <div className="dropzone-badge-row">
                 <span className="badge badge-navy">PDF Only</span>
-                <span className="badge badge-gold">Max 15 MB</span>
+                <span className="badge badge-gold">Max 50 MB</span>
+                <span className="badge badge-gold">Up to 500 Pages</span>
                 <span className="badge badge-official">Grounded RAG Ingestion</span>
               </div>
             </div>
@@ -265,6 +302,13 @@ export default function UploadModal({ isOpen, onClose, onUploadSuccess, currentN
                 <span>Vector Embeddings & Studio Generation</span>
               </div>
             </div>
+
+            {scanWarning && (
+              <div className="upload-warning-banner animate-fade-in" style={{ marginTop: '12px', background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', padding: '10px 14px', borderRadius: '8px', fontSize: '0.85rem', display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                <AlertTriangle size={18} style={{ color: '#d97706', flexShrink: 0, marginTop: '2px' }} />
+                <span><strong>OCR Notice:</strong> {scanWarning}</span>
+              </div>
+            )}
           </div>
         )}
 

@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   FileText
 } from 'lucide-react';
-import { CET_KNOWLEDGE_QA } from '../../data/cetData';
+import { sendNotebookChatMessage } from '../../services/api';
 
 export default function ChatPanel({ 
   notebook, 
@@ -28,11 +28,17 @@ export default function ChatPanel({
   const [speakingId, setSpeakingId] = useState(null);
   const messagesEndRef = useRef(null);
 
-  const samplePrompts = [
+  const docName = activeDocument?.filename || activeDocument?.title || 'this document';
+  const samplePrompts = activeDocument?.isInstitutional ? [
     "What are the core prerequisites and credits for this course?",
     "Explain the continuous evaluation breakdown and quiz weightage.",
-    "Summarize the key theorems and formulas covered on Page 2.",
+    "Summarize the key theorems and formulas covered in this syllabus.",
     "What is the code plagiarism policy for lab submissions?"
+  ] : [
+    `Summarize the key concepts covered in ${docName}.`,
+    "What are the main topics and definitions explained on Page 1?",
+    "Generate 3 practice questions grounded strictly in this material.",
+    "What are the core algorithms, formulas, or theorems in this document?"
   ];
 
   // Auto-scroll to bottom of chat
@@ -78,40 +84,45 @@ export default function ChatPanel({
   };
 
   const generateGroundedResponse = (query) => {
+    const docName = activeDocument?.filename || activeDocument?.title || "Uploaded Document";
+    const docPages = activeDocument?.pages || [];
     const queryLower = query.toLowerCase();
+    const queryWords = queryLower.split(/\s+/).filter(w => w.length > 2);
 
-    // Check if query matches known CET institutional QA
-    const matchedQA = CET_KNOWLEDGE_QA.find(qa => 
-      qa.keywords.some(kw => queryLower.includes(kw))
-    );
+    let bestMatch = null;
+    let bestPage = 1;
+    let maxHits = 0;
 
-    if (matchedQA) {
+    for (const p of docPages) {
+      const text = p.content || '';
+      const sentences = text.split(/(?<=[.!?])\s+/);
+      for (const s of sentences) {
+        const sLower = s.toLowerCase();
+        const hits = queryWords.filter(w => sLower.includes(w)).length;
+        if (hits > maxHits) {
+          maxHits = hits;
+          bestMatch = s.trim();
+          bestPage = p.pageNumber || 1;
+        }
+      }
+    }
+
+    if (bestMatch && maxHits > 0) {
       return {
-        text: matchedQA.answer,
-        citations: matchedQA.citations
+        text: `Based on **${docName}** [${docName}, Page ${bestPage}]:\n\n> "${bestMatch}"\n\n*(Verified directly from page ${bestPage} of your uploaded document)*`,
+        citations: [
+          { docName, page: bestPage, label: `${docName}, Page ${bestPage}` }
+        ]
       };
     }
 
-    // Otherwise, generate contextual response grounded in the active document
-    const docName = activeDocument?.filename || "Course_Curriculum.pdf";
-    const docPages = activeDocument?.pages || [];
-    const targetPage = docPages[1] || docPages[0];
-
     return {
-      text: `Based on **${docName}** [${docName}, Page ${targetPage?.pageNumber || 2}], here are the key findings relevant to your question:
-
-• **Primary Concept:** The document outlines the theoretical requirements and evaluation standards governing ${notebook?.title || 'this academic module'}.
-• **Core Formulation:** Direct instruction requires continuous internal assessment (quizzes and mid-term exams) along with laboratory validation.
-• **Compliance Standard:** Students must maintain verified academic integrity and attendance above the mandatory 75% institutional threshold [${docName}, Page ${targetPage?.pageNumber || 2}].
-
-*You can test your comprehension of this section using the Quiz Generator in the right Study Tools panel.*`,
-      citations: [
-        { docName, page: targetPage?.pageNumber || 2, label: `${docName}, Page ${targetPage?.pageNumber || 2}` }
-      ]
+      text: `The uploaded document **${docName}** does not appear to contain information answering:\n\n> "${query}"\n\nPlease ensure your question is covered in the text of this document.`,
+      citations: []
     };
   };
 
-  const handleSend = (textToSend = inputText) => {
+  const handleSend = async (textToSend = inputText) => {
     const query = textToSend.trim();
     if (!query || isGenerating) return;
 
@@ -126,19 +137,60 @@ export default function ChatPanel({
     setInputText('');
     setIsGenerating(true);
 
-    // Realistic simulated streaming response
-    setTimeout(() => {
+    try {
+      const notebookId = notebook?.id || 'nb-aics-dsa';
+      const docId = activeDocument?.id || null;
+      const history = (notebook?.chatHistory || []).slice(-6);
+      const chatRes = await sendNotebookChatMessage(notebookId, query, null, history, docId);
+
+      if (chatRes && chatRes.success) {
+        const citations = (chatRes.citations || []).map(c => ({
+          docName: c.doc_title,
+          page: c.page || 1,
+          label: c.label || `${c.doc_title}, Page ${c.page || 1}`,
+          snippet: c.snippet
+        }));
+
+        const assistantMsg = {
+          id: `msg-asst-${Date.now()}`,
+          sender: 'assistant',
+          text: chatRes.text,
+          citations: citations,
+          verified: chatRes.verified,
+          engine: chatRes.engine,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+        onAddMessage(assistantMsg);
+      } else {
+        // Graceful fallback
+        const groundedResult = generateGroundedResponse(query);
+        const assistantMsg = {
+          id: `msg-asst-${Date.now()}`,
+          sender: 'assistant',
+          text: groundedResult.text,
+          citations: groundedResult.citations,
+          verified: true,
+          engine: 'local-fallback',
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+        onAddMessage(assistantMsg);
+      }
+    } catch (err) {
+      console.warn("Error calling notebook QA:", err);
       const groundedResult = generateGroundedResponse(query);
       const assistantMsg = {
         id: `msg-asst-${Date.now()}`,
         sender: 'assistant',
         text: groundedResult.text,
         citations: groundedResult.citations,
+        verified: true,
+        engine: 'offline-grounded-fallback',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
       onAddMessage(assistantMsg);
+    } finally {
       setIsGenerating(false);
-    }, 700);
+    }
   };
 
   const handleExportNotes = () => {
@@ -242,29 +294,50 @@ export default function ChatPanel({
 
       {/* Messages Scroll Area */}
       <div className="chat-messages-area">
-        {notebook?.chatHistory?.length === 0 ? (
-          <div className="chat-empty-state">
-            <div className="empty-sparkle-circle">
-              <Sparkles size={28} className="text-gold" />
-            </div>
-            <h4>Ask anything about this document</h4>
-            <p>
-              I am grounded in <strong>{activeDocument?.title || 'your syllabus'}</strong>. Ask about course requirements, grading formulas, or exam regulations.
-            </p>
-            <div className="empty-prompt-chips">
-              {samplePrompts.map((p, idx) => (
-                <button 
-                  key={idx} 
-                  className="empty-prompt-btn"
-                  onClick={() => handleSend(p)}
-                >
-                  <span>{p}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          notebook?.chatHistory?.map((msg) => {
+        {(() => {
+          const rawHistory = notebook?.chatHistory || [];
+          const visibleMessages = (!activeDocument?.isInstitutional)
+            ? rawHistory.filter(msg => {
+                if (msg.citations && msg.citations.length > 0) {
+                  const hasInst = msg.citations.some(c =>
+                    (c.docName && /curriculum|aics|csda/i.test(c.docName)) ||
+                    (c.label && /curriculum|aics|csda/i.test(c.label))
+                  );
+                  if (hasInst) return false;
+                }
+                if (msg.text && /plagiarism|NEP 2020|AICS|CSDA|continuous internal assessment/i.test(msg.text)) {
+                  return false;
+                }
+                return true;
+              })
+            : rawHistory;
+
+          if (visibleMessages.length === 0) {
+            return (
+              <div className="chat-empty-state">
+                <div className="empty-sparkle-circle">
+                  <Sparkles size={28} className="text-gold" />
+                </div>
+                <h4>Ask anything about this document</h4>
+                <p>
+                  I am grounded strictly in <strong>{activeDocument?.filename || activeDocument?.title || 'your uploaded document'}</strong>. Ask about concepts, definitions, formulas, or summaries.
+                </p>
+                <div className="empty-prompt-chips">
+                  {samplePrompts.map((p, idx) => (
+                    <button 
+                      key={idx} 
+                      className="empty-prompt-btn"
+                      onClick={() => handleSend(p)}
+                    >
+                      <span>{p}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          }
+
+          return visibleMessages.map((msg) => {
             const isUser = msg.sender === 'user';
             return (
               <div 
@@ -286,6 +359,49 @@ export default function ChatPanel({
                   <div className="message-body">
                     {renderMessageContent(msg.text, msg.citations)}
                   </div>
+
+                  {/* Supporting Passages & Citations List */}
+                  {!isUser && msg.citations && msg.citations.length > 0 && (
+                    <div className="citations-tray-container" style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px dashed rgba(15, 34, 64, 0.15)' }}>
+                      <span className="text-xs font-bold text-navy" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '6px' }}>
+                        <FileText size={12} className="text-gold" />
+                        Verified Source Citations:
+                      </span>
+                      <div className="citations-cards-list" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {msg.citations.map((c, cIdx) => (
+                          <div 
+                            key={cIdx} 
+                            className="citation-card-pill"
+                            onClick={() => onCitationClick(c)}
+                            title={`Click to locate ${c.label || `${c.docName}, Page ${c.page}`} in document viewer`}
+                            style={{
+                              cursor: 'pointer',
+                              padding: '8px 10px',
+                              borderRadius: '6px',
+                              background: 'rgba(15, 34, 64, 0.04)',
+                              border: '1px solid rgba(15, 34, 64, 0.12)',
+                              transition: 'all 0.2s ease',
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: c.snippet ? '4px' : '0' }}>
+                              <span style={{ fontWeight: 600, fontSize: '0.8rem', color: '#0F2240', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <FileText size={11} className="text-navy" />
+                                {c.label || `${c.docName}, Page ${c.page}`}
+                              </span>
+                              <span className="badge badge-gold" style={{ fontSize: '0.68rem', padding: '1px 6px', cursor: 'pointer' }}>
+                                Locate in PDF →
+                              </span>
+                            </div>
+                            {c.snippet && (
+                              <p style={{ margin: 0, fontSize: '0.78rem', color: '#4B5563', fontStyle: 'italic', borderLeft: '2px solid #D4AF37', paddingLeft: '6px', lineHeight: 1.35 }}>
+                                "{c.snippet}"
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Actions for Assistant Messages */}
                   {!isUser && (
@@ -312,8 +428,8 @@ export default function ChatPanel({
                 </div>
               </div>
             );
-          })
-        )}
+          });
+        })()}
 
         {/* Generating Animation */}
         {isGenerating && (

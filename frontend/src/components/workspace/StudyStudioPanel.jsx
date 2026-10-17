@@ -18,17 +18,42 @@ export default function StudyStudioPanel({
   notebook, 
   activeDocument, 
   onCitationClick,
+  onUpdateStudyTool,
   initialTab = 'summary' 
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [isExpanded, setIsExpanded] = useState(false);
 
+  const currentDocId = activeDocument?.id || notebook?.documentId;
+  const currentDocTitle = activeDocument?.filename || notebook?.documentTitle || notebook?.title;
+
+  // Filter study tools to strictly belong to the active document
+  const isDocMatch = (item) => {
+    if (!item) return false;
+    // For user-uploaded documents, NEVER display institutional CET demo data
+    if (!activeDocument?.isInstitutional) {
+      if (item.documentId && currentDocId) return item.documentId === currentDocId;
+      if (item.documentTitle && currentDocTitle) return item.documentTitle.toLowerCase() === currentDocTitle.toLowerCase();
+      return false;
+    }
+    // For official institutional documents
+    if (item.documentId && currentDocId) return item.documentId === currentDocId;
+    if (item.documentTitle && currentDocTitle) return item.documentTitle.toLowerCase() === currentDocTitle.toLowerCase();
+    return true;
+  };
+
+  const activeSummary = isDocMatch(notebook?.summary) ? notebook.summary : null;
+  const activeQuizzes = (Array.isArray(notebook?.quizzes) && (notebook.quizzesDocumentId === currentDocId || isDocMatch(notebook.quizzes[0]))) ? notebook.quizzes : null;
+  const activeFlashcards = (Array.isArray(notebook?.flashcards) && (notebook.flashcardsDocumentId === currentDocId || isDocMatch(notebook.flashcards[0]))) ? notebook.flashcards : null;
+  const activeStudyGuide = isDocMatch(notebook?.studyGuide) ? notebook.studyGuide : null;
+  const activeAudio = isDocMatch(notebook?.audioOverview) ? notebook.audioOverview : null;
+
   const tabs = [
-    { id: 'summary', label: 'Summary', icon: FileText, count: notebook?.summary ? '1' : null },
-    { id: 'quiz', label: 'Quiz', icon: HelpCircle, count: notebook?.quizzes?.length },
-    { id: 'flashcards', label: 'Flashcards', icon: Layers, count: notebook?.flashcards?.length },
-    { id: 'guide', label: 'Study Guide', icon: BookOpen, count: null },
-    { id: 'audio', label: 'Audio Overview', icon: Headphones, badge: 'Neural' }
+    { id: 'summary', label: 'Summary', icon: FileText, count: activeSummary ? '1' : null },
+    { id: 'quiz', label: 'Quiz', icon: HelpCircle, count: activeQuizzes?.length },
+    { id: 'flashcards', label: 'Flashcards', icon: Layers, count: activeFlashcards?.length },
+    { id: 'guide', label: 'Study Guide', icon: BookOpen, count: activeStudyGuide?.units?.length ? `${activeStudyGuide.units.length} Units` : null },
+    { id: 'audio', label: 'Audio Overview', icon: Headphones, badge: activeAudio ? 'Neural' : null }
   ];
 
   return (
@@ -72,35 +97,50 @@ export default function StudyStudioPanel({
       <div className="studio-content-viewport">
         {activeTab === 'summary' && (
           <SummaryView 
-            summary={notebook?.summary} 
-            documentTitle={activeDocument?.filename || notebook?.documentTitle} 
+            summary={activeSummary} 
+            documentTitle={currentDocTitle} 
+            notebookId={notebook?.id}
+            documentId={currentDocId}
+            onSaveSummary={(summaryData) => onUpdateStudyTool?.(notebook?.id, 'summary', { ...summaryData, documentId: currentDocId, documentTitle: currentDocTitle })}
           />
         )}
 
         {activeTab === 'quiz' && (
           <QuizView 
-            quizzes={notebook?.quizzes} 
+            quizzes={activeQuizzes} 
             onCitationClick={onCitationClick} 
+            notebookId={notebook?.id}
+            documentId={currentDocId}
+            documentTitle={currentDocTitle}
+            onSaveQuizzes={(quizData) => onUpdateStudyTool?.(notebook?.id, 'quizzes', quizData, { documentId: currentDocId })}
           />
         )}
 
         {activeTab === 'flashcards' && (
           <FlashcardView 
-            flashcards={notebook?.flashcards} 
+            flashcards={activeFlashcards} 
             onCitationClick={onCitationClick} 
+            notebookId={notebook?.id}
+            documentId={currentDocId}
+            documentTitle={currentDocTitle}
+            onSaveFlashcards={(cardsData) => onUpdateStudyTool?.(notebook?.id, 'flashcards', cardsData, { documentId: currentDocId })}
           />
         )}
 
         {activeTab === 'guide' && (
           <StudyGuideView 
-            studyGuide={notebook?.studyGuide} 
+            studyGuide={activeStudyGuide} 
             notebookTitle={notebook?.title} 
+            notebookId={notebook?.id}
+            documentId={currentDocId}
+            documentTitle={currentDocTitle}
+            onSaveStudyGuide={(guideData) => onUpdateStudyTool?.(notebook?.id, 'studyGuide', { ...guideData, documentId: currentDocId, documentTitle: currentDocTitle })}
           />
         )}
 
         {activeTab === 'audio' && (
           <AudioOverviewView 
-            audioOverview={notebook?.audioOverview} 
+            audioOverview={activeAudio} 
             notebookTitle={notebook?.title} 
           />
         )}
