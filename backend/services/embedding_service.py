@@ -1,3 +1,22 @@
+"""
+IITP CET AI — Text Embedding & Vectorization Service
+-----------------------------------------------------
+This service converts document chunks and student queries into dense numerical vectors.
+
+Key Architectural Decisions:
+  1. Local Deterministic Hashing Vectorizer (384 Dimensions):
+     - Uses TF-IDF weighted unigrams, bigram phrases ("binary search"), and character 3-grams.
+     - Generates embeddings in < 0.2 milliseconds per chunk with zero network overhead.
+     - Preserves 100% of external API quota (Gemini/OpenRouter) for generative LLM calls.
+     - Avoids 429 rate limit exceptions during bulk PDF indexing.
+  2. Mathematical Guarantee:
+     - All vectors are unit L2-normalized: ||v|| = 1.0.
+     - For unit vectors, the inner product (dot product) exactly equals cosine similarity:
+         cos(θ) = (u · v) / (||u|| * ||v||) = u · v.
+     - This allows FAISS IndexFlatIP (Inner Product) to compute exact cosine similarity
+       without computationally expensive square root or division steps during search.
+"""
+
 import hashlib
 import logging
 import math

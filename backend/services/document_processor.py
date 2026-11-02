@@ -1,3 +1,24 @@
+"""
+IITP CET AI — PDF Processing & Text Extraction Pipeline
+-------------------------------------------------------
+This module processes student-uploaded course PDFs using PyMuPDF (fitz):
+  1. File Validation:
+     - Verifies standard PDF magic bytes (%PDF-).
+     - Enforces 50 MB maximum size limit and 500 page limit.
+     - Detects encrypted or password-protected files.
+  2. Academic Text Normalization (clean_academic_text):
+     - Normalizes irregular unicode whitespace and smart quotes.
+     - Repairs common font-mapping bullet glitches (Wingdings mapped to 'y', 'v', '§').
+     - Re-stitches mid-sentence line breaks caused by fixed-width PDF columns.
+  3. Overlapping Sliding-Window Chunking:
+     - Chunks text into ~600 character segments (~120-150 words) with 120 character overlap.
+     - Snaps chunk boundaries to sentence endings (. ) or paragraph newlines (\n\n).
+     - Overlap prevents critical definitions from being sliced in half across boundaries.
+  4. Scanned PDF Detection:
+     - Flags PDFs with fewer than 50 total extracted characters as image-based/scanned,
+       warning students that OCR is required for image scans.
+"""
+
 import io
 import re
 import os

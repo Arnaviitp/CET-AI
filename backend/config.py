@@ -64,14 +64,20 @@ class Settings:
     KNOWLEDGE_BASE_FILE: Path = DATA_DIR / "cet_knowledge.json"
     DATABASE_FILE: Path = BASE_DIR / "cet_ai.db"
     
-    # CORS
-    CORS_ORIGINS: List[str] = [
+    # CORS - explicit origins (never wildcard '*' with allow_credentials=True)
+    _default_cors = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:3000",
         "http://127.0.0.1:3000",
-        "*"
+        "http://localhost:8000",
+        "http://127.0.0.1:8000"
     ]
+    _env_cors = os.getenv("CORS_ORIGINS", "")
+    CORS_ORIGINS: List[str] = (
+        [origin.strip() for origin in _env_cors.split(",") if origin.strip() and origin.strip() != "*"]
+        if _env_cors else _default_cors
+    )
     
     # Institutional metadata & disclaimers
     INSTITUTE_NAME: str = "IIT Patna Centre for Educational Technology (CET)"

@@ -1,3 +1,20 @@
+"""
+IITP CET AI — Institutional Knowledge Retrieval Service
+-------------------------------------------------------
+This service handles factual search across verified IIT Patna Centre for Educational
+Technology (CET) documents, ordinances, fee structures, and course guidelines.
+
+Distinct Role:
+  - This retriever searches the static verified institutional knowledge base (cet_knowledge.json).
+  - It is completely separate from vector_store.py, which searches student-uploaded notebook PDFs.
+
+Scoring Methodology:
+  1. Tokenizes user query and filters common English stop-words.
+  2. Computes keyword coverage: fraction of distinct query terms found in each passage.
+  3. Applies category and title boosts for exact program matches (e.g. BS-CSDA, BS-AICS).
+  4. Enforces minimum confidence threshold (3.5) to reject off-topic questions without halluncination.
+"""
+
 import re
 import math
 from typing import List, Dict, Any, Tuple

@@ -300,3 +300,45 @@ class TestRateLimiting:
         r4 = asyncio.run(limiter.dispatch(req, dummy_call_next))
         assert r4.status_code == 429
         assert "Rate limit exceeded" in r4.body.decode()
+
+    def test_notebook_chat_and_study_tools_rate_limiting(self):
+        """Tests that notebook generative chat and study tools are rate limited while reads bypass."""
+        import asyncio
+        from starlette.requests import Request
+        from starlette.responses import Response
+
+        limiter = RateLimiterMiddleware(app=app, requests_per_minute=2)
+        limiter.reset()
+
+        async def dummy_call_next(request):
+            return Response(content="ok", status_code=200)
+
+        # Test study tools endpoint rate limiting
+        scope_study = {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/notebooks/nb-test/study/summary",
+            "headers": [],
+            "client": ("192.168.1.101", 12345)
+        }
+        req_study = Request(scope_study)
+        r1 = asyncio.run(limiter.dispatch(req_study, dummy_call_next))
+        r2 = asyncio.run(limiter.dispatch(req_study, dummy_call_next))
+        assert r1.status_code == 200
+        assert r2.status_code == 200
+        # 3rd request should trigger 429
+        r3 = asyncio.run(limiter.dispatch(req_study, dummy_call_next))
+        assert r3.status_code == 429
+        assert "RATE_LIMIT_EXCEEDED" in r3.body.decode()
+
+        # Non-expensive read requests (e.g. GET /api/notebooks) must NOT be rate limited
+        scope_read = {
+            "type": "http",
+            "method": "GET",
+            "path": "/api/notebooks",
+            "headers": [],
+            "client": ("192.168.1.101", 12345)
+        }
+        req_read = Request(scope_read)
+        r_read = asyncio.run(limiter.dispatch(req_read, dummy_call_next))
+        assert r_read.status_code == 200

@@ -1,3 +1,17 @@
+/**
+ * IITP CET AI — Document Viewer Panel (components/workspace/DocumentPanel.jsx)
+ * -----------------------------------------------------------------------------
+ * The left panel of the academic study workspace:
+ *   1. Page Navigation: Flip between pages or jump directly to specific page numbers.
+ *   2. Dual View Modes:
+ *      - Academic Reader: Renders text as clean formatted blocks (headings, feature pills, code blocks).
+ *      - Raw Text View: Shows the unformatted extracted text stream.
+ *   3. Zoom & Accessibility: Adjustable zoom controls (80% - 150%).
+ *   4. Citation Jumping: Automatically switches to the cited page when a user clicks
+ *      a source badge in the chat or study studio panel.
+ *   5. Scanned PDF Warning: Displays an informative notice if the document has low character density.
+ */
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   FileText, 
@@ -38,11 +52,28 @@ export default function DocumentPanel({
       setCurrentPage(pageToJump);
       setPageInput(String(pageToJump));
     }
-  }, [highlightedPage, document?.id]);
+  }, [highlightedPage, document?.id, document?.pages?.length]);
 
   useEffect(() => {
     setPageInput(String(currentPage));
   }, [currentPage]);
+
+  const totalPages = document?.pages?.length || 1;
+  const activePageData = document?.pages?.[currentPage - 1] || {
+    pageNumber: currentPage,
+    title: document?.title || '',
+    content: "Content loading or document empty."
+  };
+
+  // Parse structured academic blocks for formatted mode (called unconditionally before early returns)
+  const academicBlocks = useMemo(() => {
+    return parseAcademicBlocks(activePageData?.content || '');
+  }, [activePageData?.content]);
+
+  // Clean raw text fallback (called unconditionally before early returns)
+  const cleanedRawText = useMemo(() => {
+    return cleanRawAcademicText(activePageData?.content || '');
+  }, [activePageData?.content]);
 
   if (!document) {
     return (
@@ -56,13 +87,6 @@ export default function DocumentPanel({
       </div>
     );
   }
-
-  const totalPages = document.pages?.length || 1;
-  const activePageData = document.pages?.[currentPage - 1] || {
-    pageNumber: currentPage,
-    title: document.title,
-    content: "Content loading or document empty."
-  };
 
   const handlePrevPage = () => {
     if (currentPage > 1) {
@@ -106,15 +130,6 @@ export default function DocumentPanel({
     }
   };
 
-  // Parse structured academic blocks for formatted mode
-  const academicBlocks = useMemo(() => {
-    return parseAcademicBlocks(activePageData.content);
-  }, [activePageData.content]);
-
-  // Clean raw text fallback
-  const cleanedRawText = useMemo(() => {
-    return cleanRawAcademicText(activePageData.content);
-  }, [activePageData.content]);
 
   // Precise text highlighter that avoids whole-paragraph box clashing
   const renderHighlightedText = (text) => {

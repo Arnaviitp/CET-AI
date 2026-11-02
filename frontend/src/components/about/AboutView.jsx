@@ -29,7 +29,7 @@ export default function AboutView() {
     },
     {
       title: "Cost-Effective & Free-Tier Friendly",
-      desc: "Built to utilize Google Gemini 1.5/2.5 Flash free tier (15 RPM / 1M TPM) and Microsoft Edge-TTS neural speech synthesis for audio overviews with zero ongoing API expenses.",
+      desc: "Built to utilize Google Gemini Flash free tier (with OpenRouter and deterministic fallbacks) and in-browser speech synthesis for audio overviews with zero ongoing API expenses.",
       icon: Sparkles
     }
   ];
@@ -40,28 +40,28 @@ export default function AboutView() {
       name: "Frontend UI/UX & Interactive Study Workspace",
       tech: "React 19 • Vite • Vanilla CSS Tokens",
       status: "Completed & Active",
-      deliverables: "Split-screen PDF reader canvas, 3D flashcards flip deck, diagnostic quiz generator, responsive theme, and mock RAG service."
+      deliverables: "Split-screen PDF reader canvas, 3D flashcards flip deck, diagnostic quiz generator, responsive theme, and real-time citation jumping."
     },
     {
       num: "Module 2",
       name: "Backend API & Document Ingestion Service",
-      tech: "Python 3.11+ • FastAPI • SQLite",
-      status: "Architecture Ready",
-      deliverables: "FastAPI REST router (/api/health, /api/documents/upload), SQLite schema, PyPDF page-by-page extraction, and file guardrails."
+      tech: "Python 3.11+ • FastAPI • SQLite • PyMuPDF",
+      status: "Completed & Operational",
+      deliverables: "FastAPI REST routers (/api/health, /api/notebooks, PDF upload), SQLite 6-table persistence, PyMuPDF page-by-page extraction, and file guardrails."
     },
     {
       num: "Module 3",
       name: "RAG Retrieval Engine & Citation Grounding",
-      tech: "ChromaDB / FAISS • Embeddings • Gemini API",
-      status: "Specification Approved",
-      deliverables: "500-token chunker with 100-token overlap, vector similarity cosine matching, and citation regex extraction."
+      tech: "FAISS Vector Search • Dense Hash Embeddings • Gemini / OpenRouter API",
+      status: "Completed & Operational",
+      deliverables: "Per-notebook isolated FAISS indices, cosine similarity matching, dual-provider failover, and verifiable citation grounding."
     },
     {
       num: "Module 4",
       name: "CET AI Learning Studio & Audio Overview",
-      tech: "Edge-TTS • Pydantic • SQLite Artifacts",
-      status: "UI Simulated & Ingestion Mapped",
-      deliverables: "Diagnostic MCQ scoring, spaced repetition active recall cards, and neural conversational speech synthesis."
+      tech: "Web Speech API • Pydantic • SQLite Artifacts",
+      status: "Implemented & Active",
+      deliverables: "Diagnostic MCQ scoring, spaced repetition active recall cards, structured study guides, and in-browser spoken audio overview synthesis."
     }
   ];
 

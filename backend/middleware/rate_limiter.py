@@ -1,3 +1,27 @@
+"""
+IITP CET AI — API Rate Limiting Middleware
+------------------------------------------
+Protects the application against burst traffic, bot abuse, and external API quota
+exhaustion using an in-memory sliding-window timestamp tracker.
+
+Key Behaviors:
+  1. Sliding-Window Counter:
+     - Tracks client IP request timestamps over a rolling 60-second window.
+     - Automatically purges timestamps older than 60 seconds on every request.
+  2. Targeted Route Filtering:
+     - Applies rate limits strictly to computationally expensive LLM endpoints:
+         • /api/chat (Institutional chatbot)
+         • /api/notebooks/{id}/chat (RAG QA)
+         • /api/notebooks/{id}/study/summary
+         • /api/notebooks/{id}/study/quiz
+         • /api/notebooks/{id}/study/flashcards
+         • /api/notebooks/{id}/study/guide
+     - Leaves lightweight read operations (page navigation, notebook listings,
+       file uploads) unhindered so student user experience remains snappy.
+  3. Response on Limit Exceeded:
+     - Returns HTTP 429 (Too Many Requests) with a clean JSON payload and Retry-After header.
+"""
+
 import time
 from typing import Dict, List
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -11,8 +35,25 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         self.requests_per_minute = requests_per_minute
         # Dict mapping IP to list of request timestamps
         self.client_requests: Dict[str, List[float]] = {}
-        # Path prefix to rate limit (primarily /api/chat)
-        self.rate_limited_paths = ["/api/chat"]
+
+    def is_rate_limited_path(self, path: str) -> bool:
+        """
+        Target only expensive generative AI endpoints:
+        - /api/chat (Institutional chatbot)
+        - /api/notebooks/{id}/chat (Notebook RAG QA)
+        - /api/notebooks/{id}/study/summary
+        - /api/notebooks/{id}/study/quiz
+        - /api/notebooks/{id}/study/flashcards
+        - /api/notebooks/{id}/study/guide
+        Excludes document uploads, metadata reads, page viewing, and deletions.
+        """
+        if path.startswith("/api/chat"):
+            return True
+        if "/study/" in path and any(path.endswith(f"/study/{tool}") for tool in ["summary", "quiz", "flashcards", "guide"]):
+            return True
+        if path.startswith("/api/notebooks/") and path.endswith("/chat"):
+            return True
+        return False
 
     def _clean_old_requests(self, ip: str, now: float):
         """Removes request timestamps older than 60 seconds."""
@@ -27,9 +68,8 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         self.client_requests.clear()
 
     async def dispatch(self, request: Request, call_next):
-        # Only rate limit target endpoints (e.g. /api/chat), bypass health & docs
         path = request.url.path
-        is_targeted = any(path.startswith(target) for target in self.rate_limited_paths)
+        is_targeted = self.is_rate_limited_path(path)
         
         if not is_targeted or request.method == "OPTIONS":
             return await call_next(request)

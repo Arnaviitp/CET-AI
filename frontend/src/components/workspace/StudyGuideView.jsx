@@ -47,7 +47,7 @@ export default function StudyGuideView({
   return (
     <div className="study-guide-container animate-fade-in">
       {/* Top Controls Bar */}
-      <div className="summary-actions-toolbar card" style={{ marginBottom: '16px', padding: '12px 16px' }}>
+      <div className="summary-actions-toolbar card no-print" style={{ marginBottom: '16px', padding: '12px 16px' }}>
         <div className="toolbar-left" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <span className="badge badge-gold">
             <Sparkles size={13} /> AI Study Guide Generator

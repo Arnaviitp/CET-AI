@@ -1,6 +1,20 @@
+/**
+ * IITP CET AI — Create Notebook Modal (components/dashboard/CreateNotebookModal.jsx)
+ * ---------------------------------------------------------------------------------
+ * Handles modal dialog for creating a new isolated academic workspace:
+ *   1. Form Inputs:
+ *      - Title: Custom name or auto-populated based on selected PDF.
+ *      - Program Tag: Degree program classification (BS-AICS, BS-CSDA, BBA-MBA, Regulations, General).
+ *      - Topic / Description: Syllabus topic or examination focus.
+ *      - Document Selection: Optionally attaches an initial course PDF.
+ *   2. Authoritative Sync:
+ *      - Asynchronously calls backend API to generate authoritative SQLite notebook ID.
+ *      - Guards against double-clicks using `isSubmitting` state.
+ */
+
 import React, { useState } from 'react';
 import Modal from '../common/Modal';
-import { BookPlus, FileText, Check } from 'lucide-react';
+import { BookPlus, FileText, Check, Loader2 } from 'lucide-react';
 
 export default function CreateNotebookModal({ isOpen, onClose, onCreate, availableDocuments = [] }) {
   const [title, setTitle] = useState('');
@@ -8,6 +22,7 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
   const [topic, setTopic] = useState('');
   const [selectedDocId, setSelectedDocId] = useState(availableDocuments[0]?.id || '');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const programOptions = [
     { value: 'BS-AICS', label: 'BS in AI & Cyber Security' },
@@ -28,15 +43,18 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     
     // Smart title resolution: user typed title -> topic -> clean document name -> default
     const docCleanName = selectedDoc ? selectedDoc.filename.replace('.pdf', '').replace(/[-_]/g, ' ') : 'Academic Study';
     const effectiveTitle = title.trim() || topic.trim() || `${docCleanName.charAt(0).toUpperCase() + docCleanName.slice(1)} Session`;
 
-    const newNotebook = {
-      id: `nb-${Date.now()}`,
+    setIsSubmitting(true);
+    setError('');
+
+    const newNotebookDraft = {
       title: effectiveTitle,
       programTag,
       topic: topic.trim() || 'Curriculum Revision & Notes',
@@ -47,7 +65,7 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
       summaryCount: 1,
       quizCount: 3,
       flashcardCount: 5,
-      isSampleData: true,
+      isSampleData: false,
       description: topic.trim() || `Interactive study notebook for ${programTag}.`,
       chatHistory: [
         {
@@ -137,11 +155,19 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
       }
     };
 
-    onCreate(newNotebook);
-    setTitle('');
-    setTopic('');
-    setError('');
-    onClose();
+    try {
+      const created = await onCreate(newNotebookDraft);
+      if (created) {
+        setTitle('');
+        setTopic('');
+        setError('');
+        onClose();
+      }
+    } catch (err) {
+      setError(err?.message || 'Failed to create notebook on backend. Please ensure the backend server is running.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -237,12 +263,12 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, availab
         </div>
 
         <div className="modal-actions-footer">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-gold">
-            <BookPlus size={16} />
-            <span>Create & Launch Notebook</span>
+          <button type="submit" className="btn btn-gold" disabled={isSubmitting}>
+            {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <BookPlus size={16} />}
+            <span>{isSubmitting ? 'Creating...' : 'Create & Launch Notebook'}</span>
           </button>
         </div>
       </form>

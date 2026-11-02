@@ -1,19 +1,50 @@
+"""
+IITP CET AI — Database Layer (SQLite)
+--------------------------------------
+This module manages all persistent storage for the IITP CET AI application.
+It provides SQLite helpers for:
+  1. Notebooks        - Isolated study workspaces.
+  2. Documents        - PDF metadata (file paths, page count, character count).
+  3. Document Pages   - Full page text used for in-browser PDF reading and citation jumping.
+  4. Document Chunks  - Segmented text chunks indexed in FAISS for RAG retrieval.
+  5. Chat Messages    - Conversational history with citations and verification status.
+  6. Study Artifacts  - Cached AI study tools (summaries, quizzes, flashcards, study guides).
+
+Why SQLite?
+  SQLite runs serverless in-process, requiring zero external database setup, making
+  it fast, reliable, lightweight, and completely reproducible on any student laptop.
+"""
+
+import os
+import logging
 import sqlite3
 import json
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 from .config import settings
 
+logger = logging.getLogger(__name__)
+
 def get_db_connection() -> sqlite3.Connection:
-    """Creates a connection to the SQLite database with row factory."""
-    conn = sqlite3.connect(settings.DATABASE_FILE)
+    """
+    Creates and returns a connection to the SQLite database.
+    Configured with 30-second busy timeout and WAL mode support to prevent
+    'database is locked' concurrency errors.
+    """
+    conn = sqlite3.connect(settings.DATABASE_FILE, timeout=30.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 30000;")
     return conn
 
 def init_db():
     """Initializes tables in the SQLite database matching ARCHITECTURE.md."""
     conn = get_db_connection()
     cursor = conn.cursor()
+    
+    # Enable WAL mode for high concurrency (readers do not block writers)
+    cursor.execute("PRAGMA journal_mode = WAL;")
+    cursor.execute("PRAGMA synchronous = NORMAL;")
+    cursor.execute("PRAGMA busy_timeout = 30000;")
     
     # Notebooks table
     cursor.execute("""
@@ -252,7 +283,31 @@ def list_notebooks() -> List[Dict[str, Any]]:
     conn.close()
     return [dict(r) for r in rows]
 
-def delete_notebook_db(notebook_id: str):
+def safely_delete_physical_file(file_path: Optional[str], excluding_doc_id: Optional[str] = None):
+    """Safely unlinks physical PDF file from disk if not referenced by any other document record."""
+    if not file_path:
+        return
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        if excluding_doc_id:
+            cursor.execute("SELECT COUNT(*) FROM documents WHERE file_path = ? AND id != ?", (file_path, excluding_doc_id))
+        else:
+            cursor.execute("SELECT COUNT(*) FROM documents WHERE file_path = ?", (file_path,))
+        count = cursor.fetchone()[0]
+        conn.close()
+
+        if count == 0 and os.path.isfile(file_path):
+            os.remove(file_path)
+            logger.info(f"Cleaned up physical PDF file: {file_path}")
+    except OSError as e:
+        logger.warning(f"Error removing physical file {file_path}: {e}")
+
+def delete_notebook_db(notebook_id: str) -> List[str]:
+    """Purges all notebook data, returning list of removed file paths for cleanup."""
+    docs = get_notebook_documents(notebook_id)
+    file_paths = [d.get("file_path") for d in docs if d.get("file_path")]
+
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("DELETE FROM document_chunks WHERE notebook_id = ?", (notebook_id,))
@@ -263,8 +318,17 @@ def delete_notebook_db(notebook_id: str):
     """, (notebook_id,))
     cursor.execute("DELETE FROM documents WHERE notebook_id = ?", (notebook_id,))
     cursor.execute("DELETE FROM notebooks WHERE id = ?", (notebook_id,))
+    try:
+        cursor.execute("DELETE FROM study_artifacts WHERE notebook_id = ?", (notebook_id,))
+    except Exception:
+        pass
     conn.commit()
     conn.close()
+
+    for fp in file_paths:
+        safely_delete_physical_file(fp)
+
+    return file_paths
 
 # Document Database Helpers
 def insert_document(
@@ -309,7 +373,15 @@ def get_notebook_documents(notebook_id: str) -> List[Dict[str, Any]]:
     conn.close()
     return [dict(r) for r in rows]
 
-def delete_document_db(notebook_id: str, doc_id: str):
+def delete_document_db(notebook_id: str, doc_id: str) -> Optional[str]:
+    """
+    Deletes a single document, its associated page reader entries, its RAG chunks,
+    and removes the physical PDF file from disk if no other document references it.
+    Returns the physical file path that was removed (or None).
+    """
+    doc = get_document(doc_id)
+    file_path = doc.get("file_path") if doc else None
+
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("DELETE FROM document_chunks WHERE notebook_id = ? AND document_id = ?", (notebook_id, doc_id))
@@ -317,6 +389,11 @@ def delete_document_db(notebook_id: str, doc_id: str):
     cursor.execute("DELETE FROM documents WHERE notebook_id = ? AND id = ?", (notebook_id, doc_id))
     conn.commit()
     conn.close()
+
+    if file_path:
+        safely_delete_physical_file(file_path, excluding_doc_id=doc_id)
+
+    return file_path
 
 # Pages Database Helpers
 def insert_document_pages(pages: List[Dict[str, Any]]):
@@ -393,17 +470,20 @@ def save_study_artifact(
 ) -> Dict[str, Any]:
     """Persists or updates a study artifact (summary, quiz, flashcards, study_guide)."""
     conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute("""
-        INSERT INTO study_artifacts (id, notebook_id, document_id, artifact_type, content_json, created_at)
-        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-        ON CONFLICT(id) DO UPDATE SET
-            content_json = excluded.content_json,
-            document_id = excluded.document_id,
-            created_at = CURRENT_TIMESTAMP
-    """, (artifact_id, notebook_id, document_id, artifact_type, content_json))
-    conn.commit()
-    conn.close()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO study_artifacts (id, notebook_id, document_id, artifact_type, content_json, created_at)
+            VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+                content_json = excluded.content_json,
+                document_id = excluded.document_id,
+                created_at = CURRENT_TIMESTAMP
+        """, (artifact_id, notebook_id, document_id, artifact_type, content_json))
+        conn.commit()
+    finally:
+        conn.close()
+
     return {
         "id": artifact_id,
         "notebook_id": notebook_id,

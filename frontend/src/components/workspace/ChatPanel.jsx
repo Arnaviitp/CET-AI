@@ -1,3 +1,14 @@
+/**
+ * IITP CET AI — Document Chat & Study Copilot Panel (components/workspace/ChatPanel.jsx)
+ * -------------------------------------------------------------------------------------
+ * The center panel of the academic study workspace:
+ *   1. Conversational Q&A: Student asks questions grounded in the attached PDF documents.
+ *   2. Prompt Chips: Quick starter questions based on common academic inquiries.
+ *   3. Verifiable Citations: Renders clickable citation badges indicating document name and page number.
+ *   4. TTS Narration: Read-aloud capability for individual assistant responses via browser speech synthesis.
+ *   5. Notes Export: Download chat conversation history as a markdown/text study note.
+ */
+
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   Send, 

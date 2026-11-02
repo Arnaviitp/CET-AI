@@ -1,7 +1,19 @@
 /**
- * CET AI Frontend API Client
- * Connects the React client to the FastAPI backend at http://localhost:8000
- * Includes graceful local fallback if backend is unavailable.
+ * IITP CET AI — Frontend API Client (services/api.js)
+ * ---------------------------------------------------
+ * This module connects the React frontend to the FastAPI backend (/api routes).
+ *
+ * Core Subsystems Covered:
+ *   1. Institutional Chatbot (/api/chat): Sends student questions about CET policies to verified RAG backend.
+ *   2. Notebook Lifecycle (/api/notebooks): Fetches, creates, renames, and deletes notebooks.
+ *   3. Document Ingestion (/api/notebooks/{id}/documents):
+ *      - Uploads multipart PDF files for PyMuPDF extraction and FAISS vector indexing.
+ *      - Fetches extracted pages for in-app reading.
+ *   4. Grounded Document QA (/api/notebooks/{id}/chat): Sends student questions grounded in notebook PDFs.
+ *   5. AI Study Tools (/api/notebooks/{id}/study/*):
+ *      - Summaries, diagnostic quizzes, 3D flashcards, and exam study guides.
+ *   6. Artifact Persistence (/api/notebooks/{id}/artifacts): Saves generated study materials to SQLite.
+ *   7. Offline Fallback: If backend is temporarily offline, provides verified local responses.
  */
 
 import { CET_KNOWLEDGE_QA, CET_INSTITUTION_INFO } from '../data/cetData';
@@ -259,25 +271,22 @@ export async function fetchAllNotebooks() {
       return await res.json();
     }
     return null;
-  } catch (err) {
+  } catch {
     return null;
   }
 }
 
 export async function createBackendNotebook(title, description = '', programTag = 'General') {
-  try {
-    const res = await fetch(`${API_BASE_URL}/notebooks`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, description, program_tag: programTag }),
-    });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch (err) {
-    console.warn("Could not sync notebook creation to backend:", err);
+  const res = await fetch(`${API_BASE_URL}/notebooks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, description, program_tag: programTag }),
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Failed to create notebook (HTTP ${res.status})`);
   }
-  return null;
+  return await res.json();
 }
 
 export async function updateBackendNotebookTitle(notebookId, newTitle) {

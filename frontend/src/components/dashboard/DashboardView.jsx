@@ -1,3 +1,13 @@
+/**
+ * IITP CET AI — Scholar Dashboard View (components/dashboard/DashboardView.jsx)
+ * -----------------------------------------------------------------------------
+ * The primary workspace management screen for students:
+ *   1. Summary Metrics: Displays active notebooks, indexed PDFs, and generated quiz questions.
+ *   2. Quick Actions: Fast-entry cards to create a notebook, upload course PDFs, or open the chatbot.
+ *   3. Filter & Search: Search by keywords or filter by academic program tags (BS-AICS, BS-CSDA, Regulations).
+ *   4. Notebook Grid: Cards showing document counts, last modified dates, and direct links to workspaces.
+ */
+
 import React, { useState } from 'react';
 import { 
   FolderPlus, 
@@ -204,6 +214,15 @@ export default function DashboardView({
                   key={nb.id} 
                   className="notebook-card card card-interactive"
                   onClick={() => onSelectNotebook(nb.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectNotebook(nb.id);
+                    }
+                  }}
+                  tabIndex={0}
+                  role="article"
+                  aria-label={`Notebook: ${nb.title}`}
                 >
                   <div className="notebook-card-header">
                     <span className="badge badge-navy font-mono">{nb.programTag}</span>
@@ -251,7 +270,15 @@ export default function DashboardView({
                   </div>
 
                   <div className="notebook-card-footer">
-                    <button className="btn btn-primary btn-sm btn-block">
+                    <button 
+                      type="button"
+                      className="btn btn-primary btn-sm btn-block"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectNotebook(nb.id);
+                      }}
+                      aria-label={`Open study workspace for ${nb.title}`}
+                    >
                       <BookOpen size={14} />
                       <span>Open Workspace</span>
                     </button>

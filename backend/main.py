@@ -1,3 +1,17 @@
+"""
+IITP CET AI — FastAPI Application Entry Point
+----------------------------------------------
+This is the root FastAPI application server for the CET AI Academic Learning Assistant.
+It sets up:
+  1. Application Lifespan: Automatically creates SQLite tables and loads institutional knowledge on boot.
+  2. CORS Middleware: Enables secure cross-origin requests from the React/Vite development server.
+  3. Rate Limiter Middleware: Protects expensive LLM generation endpoints from denial-of-service/burst calls.
+  4. API Routers:
+     - /api/chat      : Institutional chatbot (queries verified CET website circulars & programs).
+     - /api/knowledge : Public verified documents catalog and institutional health check.
+     - /api/notebooks : Isolated student workspaces, PDF uploads, FAISS document QA, and AI study tools.
+"""
+
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status

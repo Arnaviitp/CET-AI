@@ -1,3 +1,25 @@
+"""
+IITP CET AI — Notebook & Document Processing API Router (/api/notebooks)
+-----------------------------------------------------------------------
+This router provides the core academic study workspace functionality:
+  1. Notebook Management: CRUD operations for student workspaces with program tags.
+  2. PDF Document Ingestion:
+     - PyMuPDF text extraction preserving page boundaries.
+     - Academic text cleanup (stitches broken lines, repairs symbols).
+     - Overlapping sliding-window chunk generation (600 chars, 120 overlap).
+     - Isolated FAISS vector indexing per notebook.
+  3. Grounded Document Q&A:
+     - Vector similarity search against only the current notebook's FAISS index.
+     - Dual-provider LLM response generation with exact page number citations.
+  4. AI Study Tools:
+     - Document Summary (Executive summary, concept glossary, formulas).
+     - Diagnostic Quizzes (MCQs with distractors, explanations, citations).
+     - Active Recall Flashcards (Front cue, back answer, category tag).
+     - Exam Study Guides (Units, weightage, competency checklists, problems).
+  5. Artifact Caching: Persists generated study materials to SQLite so students
+     do not have to regenerate tools every time they switch tabs.
+"""
+
 import uuid
 import json
 import logging

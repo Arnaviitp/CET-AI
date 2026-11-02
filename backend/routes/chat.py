@@ -1,3 +1,17 @@
+"""
+IITP CET AI — Institutional Chatbot Router (/api/chat)
+------------------------------------------------------
+This route handles student questions regarding official IIT Patna CET regulations,
+admissions criteria, fee structures, academic calendars, and course curricula.
+
+How It Works (RAG Pipeline):
+  1. Input Validation: Checks for empty strings, excess length (>1000 chars), and malicious payloads.
+  2. Information Retrieval: Searches verified CET documents via retriever_service.
+  3. Grounded Synthesis: LLM Service formats retrieved passages as context and generates
+     an answer strictly cited with markdown links [Document Title](URL).
+  4. Conversation History: Logs both user prompt and assistant response into SQLite.
+"""
+
 import uuid
 import logging
 from fastapi import APIRouter, HTTPException, Depends

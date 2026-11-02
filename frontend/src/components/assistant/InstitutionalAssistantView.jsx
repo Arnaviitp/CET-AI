@@ -1,3 +1,13 @@
+/**
+ * IITP CET AI — Institutional Assistant View (components/assistant/InstitutionalAssistantView.jsx)
+ * -------------------------------------------------------------------------------------------------
+ * The dedicated institutional chatbot interface for IIT Patna CET inquiries:
+ *   1. Verified Q&A: Inquires about official admissions eligibility, fees, semester evaluations, and exit options.
+ *   2. System Health & Transparency: Displays live backend health status, active LLM model, and indexed document catalog count.
+ *   3. Guardrails & Disclaimers: Prominently renders the independent student prototype disclaimer and rejects credential phishing.
+ *   4. Clickable Citations: Parses markdown source references into clickable links directly referencing official circulars.
+ */
+
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { 
   Sparkles, 
@@ -12,7 +22,6 @@ import {
   ExternalLink,
   ChevronRight,
   Database,
-  Info,
   Server,
   AlertTriangle
 } from 'lucide-react';

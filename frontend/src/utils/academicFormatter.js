@@ -1,7 +1,26 @@
 /**
- * Academic Text Formatter & Parser for CET AI
- * Normalizes PDF extraction artifacts and parses raw academic text
- * into beautiful, structured visual components (headings, lists, feature pills, code blocks).
+ * IITP CET AI — Academic Text Formatter & Parser (utils/academicFormatter.js)
+ * -------------------------------------------------------------------------
+ * Converts raw, fragmented PDF text extraction into structured, publication-quality
+ * visual components in the DocumentPanel reader.
+ *
+ * Why Is This Needed?
+ *   PDF documents store characters by 2D coordinates rather than fluid paragraphs.
+ *   Direct text extraction results in:
+ *     - Sentences awkwardly split across multiple lines.
+ *     - Corrupted smart quotes and hyphens (e.g., "70?s" or "0 ? 9").
+ *     - Symbol fonts (Wingdings) converted into random characters ('y', 'v', '§').
+ *
+ * Two-Stage Processing:
+ *   Stage 1: cleanRawAcademicText() normalizes unicode and stitches broken sentences.
+ *   Stage 2: parseAcademicBlocks() classifies text into semantic blocks:
+ *            • title: Document or slide deck header.
+ *            • section_header: Topic or unit headings.
+ *            • bullet_list: Consolidated bullet lists.
+ *            • feature_grid: Core properties/pillars rendered as visual cards.
+ *            • code_block: Monospaced algorithms or programming snippets.
+ *            • definition: Key terms and academic definitions.
+ *            • paragraph: Standard body prose.
  */
 
 export function cleanRawAcademicText(rawText) {
@@ -37,8 +56,8 @@ export function cleanRawAcademicText(rawText) {
     const prev = stitched.length > 0 ? stitched[stitched.length - 1] : '';
 
     // Check if previous line ended without terminal punctuation
-    const isPrevTerminated = prev && /[.:;!?•\-]/.test(prev.slice(-1)) && !prev.endsWith('etc.');
-    const isCurrentSpecial = /^([•\-]|\d+\.|\d+\)|\d+\.\d+|Fig\.|Chapter)/i.test(line);
+    const isPrevTerminated = prev && /[.:;!?•-]/.test(prev.slice(-1)) && !prev.endsWith('etc.');
+    const isCurrentSpecial = /^([•-]|\d+\.|\d+\)|\d+\.\d+|Fig\.|Chapter)/i.test(line);
     const isCurrentHeading = line.endsWith(':') || (line.length < 25 && /^[A-Z\s]{4,}$/.test(line));
 
     // Stitched if continuation of sentence or bullet
@@ -82,7 +101,7 @@ export function parseAcademicBlocks(text) {
 
     // Check 1: Bullet list item
     if (line.startsWith('• ') || line.startsWith('- ')) {
-      currentBullets.push(line.replace(/^[•\-]\s*/, ''));
+      currentBullets.push(line.replace(/^[•-]\s*/, ''));
       continue;
     }
 
@@ -117,7 +136,7 @@ export function parseAcademicBlocks(text) {
     }
 
     // Check 5: Dense Symbol/Code Set
-    const specialCharMatches = line.match(/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~`]/g);
+    const specialCharMatches = line.match(/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]/g);
     if (specialCharMatches && specialCharMatches.length >= 8 && line.length < 160) {
       blocks.push({
         type: 'code_symbols',
@@ -126,18 +145,30 @@ export function parseAcademicBlocks(text) {
       continue;
     }
 
-    // Check 6: Features Keyword Cloud
-    if (line.includes('Portability') || line.includes('Platform dependent') || line.includes('Features of C') || line.includes('Case sensitive')) {
-      const words = line
-        .replace(/Features of C/gi, '')
-        .split(/\s{2,}|\t|\s+(?=[A-Z])/)
+    // Check 6: Features & Key Concept Pills (Generalized subject-neutral heuristics + C-programming support)
+    const featureHeaderMatch = line.match(/^(?:Key\s+)?(?:Features|Characteristics|Properties|Pillars|Attributes|Aspects)(?:\s+of\s+[A-Za-z0-9_\s-]{1,40}?)?(?:\s*[:-]\s*|\s{2,}|\t)/i);
+    const hasLegacyCFeatures = line.includes('Portability') || line.includes('Platform dependent') || line.includes('Features of C') || line.includes('Case sensitive');
+    
+    if (featureHeaderMatch || hasLegacyCFeatures) {
+      let gridTitle = 'Key Architectural Features';
+      let rest = line;
+
+      if (featureHeaderMatch) {
+        gridTitle = featureHeaderMatch[0].replace(/[:\s-]+$/, '').trim();
+        rest = line.slice(featureHeaderMatch[0].length).replace(/^[:\s-]+/, '').trim();
+      } else {
+        rest = line.replace(/Features of C/gi, '').trim();
+      }
+
+      const words = rest
+        .split(/\s{2,}|\t|[|•]\s*|\s+(?=[A-Z][a-z]+)/)
         .map(w => w.trim())
-        .filter(w => w.length > 2 && w.length < 30);
+        .filter(w => w.length > 2 && w.length < 35 && !/[.!?]$/.test(w));
 
       if (words.length >= 3) {
         blocks.push({
           type: 'feature_grid',
-          title: 'Key Architectural Features',
+          title: gridTitle.length > 3 ? gridTitle : 'Key Concepts & Features',
           items: words
         });
         continue;

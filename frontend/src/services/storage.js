@@ -1,15 +1,49 @@
+/**
+ * IITP CET AI — Browser Local Storage Service (services/storage.js)
+ * -----------------------------------------------------------------
+ * Manages client-side persistence in the browser's localStorage.
+ *
+ * Why Local Storage?
+ *   - Provides instant client bootup before backend HTTP round-trips complete.
+ *   - Preserves offline-crafted draft notes, active workspace selection, and UI preferences.
+ *   - Acts as a local cache that is reconciled with SQLite backend data in App.jsx.
+ */
+
 import { INITIAL_NOTEBOOKS, PRELOADED_DOCUMENTS } from '../data/cetData';
 
 const STORAGE_KEY_NOTEBOOKS = 'cet_ai_notebooks_v1';
 const STORAGE_KEY_DOCS = 'cet_ai_documents_v1';
 const STORAGE_KEY_ACTIVE_NB = 'cet_ai_active_notebook_v1';
 
+export const isTestNotebook = (nb) => {
+  if (!nb) return true;
+  const id = String(nb.id || '').toLowerCase();
+  const title = String(nb.title || '').toLowerCase();
+  return (
+    id.startsWith('test-') ||
+    id.startsWith('other-nb-') ||
+    id.startsWith('nb-empty-') ||
+    title.startsWith('test ') ||
+    title === 'empty notebook' ||
+    title.startsWith('notebook test-') ||
+    title.startsWith('notebook other-') ||
+    title === 'other isolated notebook'
+  );
+};
+
 export const StorageService = {
   getNotebooks: () => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY_NOTEBOOKS);
       if (stored) {
-        return JSON.parse(stored);
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          const cleaned = parsed.filter(nb => !isTestNotebook(nb));
+          if (cleaned.length !== parsed.length) {
+            localStorage.setItem(STORAGE_KEY_NOTEBOOKS, JSON.stringify(cleaned));
+          }
+          return cleaned.length > 0 ? cleaned : INITIAL_NOTEBOOKS;
+        }
       }
     } catch (e) {
       console.warn("Storage access failed, using memory:", e);
@@ -20,7 +54,8 @@ export const StorageService = {
 
   saveNotebooks: (notebooks) => {
     try {
-      localStorage.setItem(STORAGE_KEY_NOTEBOOKS, JSON.stringify(notebooks));
+      const cleaned = Array.isArray(notebooks) ? notebooks.filter(nb => !isTestNotebook(nb)) : notebooks;
+      localStorage.setItem(STORAGE_KEY_NOTEBOOKS, JSON.stringify(cleaned));
     } catch (e) {
       console.warn("Failed to save notebooks:", e);
     }

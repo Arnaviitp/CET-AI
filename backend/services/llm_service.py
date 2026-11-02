@@ -1,3 +1,19 @@
+"""
+IITP CET AI — Multi-Provider LLM Integration & Fallback Service
+--------------------------------------------------------------
+This service provides robust, grounded text generation with automatic failover:
+  1. Primary Provider: Google Gemini (gemini-3.5-flash-lite)
+     - Fast, cost-efficient, 1M context window for academic document analysis.
+  2. Secondary Provider: OpenRouter (openai/gpt-4o-mini)
+     - Automatically activated if Gemini returns an error or exceeds timeout.
+  3. Deterministic Grounded Fallback:
+     - If both cloud APIs fail or are unconfigured, synthesizes an answer directly
+       from retrieved document text and verified citations. Never crashes.
+  4. Async Non-blocking Execution:
+     - Uses Python's asyncio event loop with loop.run_in_executor() so long-running
+       LLM network calls never freeze the FastAPI server.
+"""
+
 import asyncio
 import logging
 import os

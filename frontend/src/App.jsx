@@ -1,3 +1,17 @@
+/**
+ * IITP CET AI — Main React Application Root Component (App.jsx)
+ * -------------------------------------------------------------
+ * This component coordinates the overall application state and view rendering:
+ *   1. Client-Side Routing: Resolves URL paths ('/', '/workspace/:id', '/assistant', '/dashboard', '/tools', '/about').
+ *   2. State Management:
+ *      - notebooks: List of student workspaces with metadata, document associations, and cached study tools.
+ *      - documents: Uploaded and preloaded PDFs with extracted page texts.
+ *      - activeNotebookId: ID of currently active workspace.
+ *   3. Startup Hydration: Reconciles SQLite backend notebooks with localStorage cache on initial mount.
+ *   4. Document Synchronization: Pulls backend-extracted pages and chunks when entering a workspace.
+ *   5. Global Toast Notifications: Dispatches feedback alerts for uploads, deletions, and errors.
+ */
+
 import React, { useState, useEffect } from 'react';
 import Navbar from './components/common/Navbar';
 import Footer from './components/common/Footer';
@@ -10,7 +24,7 @@ import StudyToolsHubView from './components/tools/StudyToolsHubView';
 import AboutView from './components/about/AboutView';
 import CreateNotebookModal from './components/dashboard/CreateNotebookModal';
 import UploadModal from './components/workspace/UploadModal';
-import { StorageService } from './services/storage';
+import { StorageService, isTestNotebook } from './services/storage';
 import { 
   deleteNotebookDocument, 
   createBackendNotebook, 
@@ -18,7 +32,8 @@ import {
   deleteBackendNotebook,
   saveNotebookArtifact,
   fetchNotebookDocuments,
-  fetchNotebookDocumentPages
+  fetchNotebookDocumentPages,
+  fetchAllNotebooks
 } from './services/api';
 import './App.css';
 
@@ -113,7 +128,7 @@ export default function App() {
                 content: p.content
               }));
             }
-          } catch (e) {}
+          } catch {}
 
           return {
             id: bd.id,
@@ -187,6 +202,71 @@ export default function App() {
     }
   };
 
+  // Phase 3: Fetch existing notebooks from backend during application startup and reconcile
+  useEffect(() => {
+    let isMounted = true;
+
+    async function hydrateNotebooksFromBackend() {
+      try {
+        const backendNotebooks = await fetchAllNotebooks();
+        if (!isMounted || !Array.isArray(backendNotebooks) || backendNotebooks.length === 0) {
+          return;
+        }
+
+        setNotebooks(prevLocal => {
+          const localMap = new Map(prevLocal.map(n => [n.id, n]));
+          const reconciled = [...prevLocal];
+
+          for (const bNb of backendNotebooks) {
+            if (localMap.has(bNb.id)) {
+              const existing = localMap.get(bNb.id);
+              const idx = reconciled.findIndex(n => n.id === bNb.id);
+              if (idx !== -1) {
+                reconciled[idx] = {
+                  ...existing,
+                  title: bNb.title || existing.title,
+                  programTag: bNb.program_tag || existing.programTag,
+                  documentCount: bNb.document_count !== undefined ? bNb.document_count : existing.documentCount
+                };
+              }
+            } else {
+              // Notebook was created on backend in another session/tab
+              reconciled.unshift({
+                id: bNb.id,
+                title: bNb.title,
+                programTag: bNb.program_tag || 'General',
+                topic: bNb.description || 'Academic Notes',
+                description: bNb.description || '',
+                documentId: null,
+                documentTitle: null,
+                documentCount: bNb.document_count || 0,
+                lastModified: bNb.updated_at ? 'Recently' : 'Just now',
+                isSampleData: false,
+                chatHistory: [],
+                summary: null,
+                quizzes: null,
+                flashcards: null,
+                studyGuide: null,
+                audioOverview: null
+              });
+            }
+          }
+
+          StorageService.saveNotebooks(reconciled);
+          return reconciled;
+        });
+      } catch (err) {
+        console.warn("Could not hydrate notebooks from backend on startup:", err);
+      }
+    }
+
+    hydrateNotebooksFromBackend();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (activeNotebookId) {
       syncBackendDocuments(activeNotebookId);
@@ -205,14 +285,41 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleCreateNotebook = (newNotebook) => {
-    createBackendNotebook(newNotebook.title, newNotebook.description, newNotebook.programTag);
-    const updated = [newNotebook, ...notebooks];
-    updateNotebooksAndSave(updated);
-    setActiveNotebookId(newNotebook.id);
-    StorageService.setActiveNotebookId(newNotebook.id);
-    setActiveRoute('workspace');
-    addToast('success', 'Notebook Created!', `"${newNotebook.title}" has been launched in the workspace.`);
+  const handleCreateNotebook = async (notebookDraft) => {
+    try {
+      const backendNb = await createBackendNotebook(
+        notebookDraft.title,
+        notebookDraft.description,
+        notebookDraft.programTag
+      );
+
+      const authoritativeId = backendNb?.id || `nb-${Date.now()}`;
+      const isBackendCreated = Boolean(backendNb?.id);
+
+      const createdNotebook = {
+        ...notebookDraft,
+        id: authoritativeId,
+        title: backendNb?.title || notebookDraft.title,
+        programTag: backendNb?.program_tag || notebookDraft.programTag,
+        isSampleData: !isBackendCreated,
+        documentCount: 0
+      };
+
+      const updated = [createdNotebook, ...notebooks];
+      updateNotebooksAndSave(updated);
+      setActiveNotebookId(authoritativeId);
+      StorageService.setActiveNotebookId(authoritativeId);
+      setActiveRoute('workspace');
+      try {
+        window.history.pushState(null, '', `/workspace/${authoritativeId}`);
+      } catch {}
+      addToast('success', 'Notebook Created!', `"${createdNotebook.title}" has been launched in the workspace.`);
+      return createdNotebook;
+    } catch (err) {
+      console.error("Failed to create notebook:", err);
+      addToast('error', 'Creation Failed', err.message || 'Could not connect to backend server.');
+      throw err;
+    }
   };
 
   const handleDeleteNotebook = (id) => {

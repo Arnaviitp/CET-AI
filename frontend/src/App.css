@@ -3811,3 +3811,68 @@
     display: none;
   }
 }
+
+/* Print Stylesheet for Study Guides & Academic Notes */
+@media print {
+  .navbar-wrapper,
+  .top-banner,
+  .footer-wrapper,
+  .workspace-top-bar,
+  .doc-panel-header,
+  .summary-actions-toolbar,
+  .no-print,
+  .panel-document,
+  .panel-chat,
+  .toast-container,
+  .modal-overlay,
+  .tools-notebook-selector,
+  .tool-selector-grid,
+  .btn {
+    display: none !important;
+  }
+
+  body,
+  .app-root,
+  .main-content-wrapper,
+  .workspace-page,
+  .workspace-panels-grid,
+  .study-studio-container,
+  .studio-content-viewport,
+  .tools-hub-page,
+  .tool-active-canvas {
+    background: #ffffff !important;
+    color: #111827 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .study-guide-container,
+  .guide-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+
+  .guide-unit-card {
+    page-break-inside: avoid;
+    break-inside: avoid;
+    border: 1px solid #d1d5db !important;
+    box-shadow: none !important;
+    margin-bottom: 20px !important;
+  }
+
+  h1, h2, h3, h4, p, span, li {
+    color: #111827 !important;
+  }
+
+  .badge {
+    border: 1px solid #9ca3af !important;
+    color: #111827 !important;
+    background: transparent !important;
+  }
+}
+
