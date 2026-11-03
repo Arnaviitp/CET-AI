@@ -23,7 +23,7 @@ To accommodate team members with varying levels of programming experience (begin
 
 ---
 
-## 2. Work Breakdown Structure (WBS) & Role Assignments
+## 2. Work Breakdown Structure (WBS) & Role Assignment
 
 ### Module 1: Frontend UI/UX & Interactive Study Workspace
 **Target Role:** Frontend Developer (React, HTML, CSS, JavaScript)  
