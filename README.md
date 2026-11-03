@@ -1,4 +1,4 @@
-# CET AI — Academic Learning & Research Assistant
+# CET IITP AI — Academic Learning Assistant
 ### Indian Institute of Technology Patna • Centre for Educational Technology (CET)
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
@@ -7,7 +7,7 @@
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg?logo=python&logoColor=white)](https://python.org)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-**CET AI** is an AI-powered academic learning, research, and institutional advisory companion built for the **Centre for Educational Technology (CET)** at the **Indian Institute of Technology Patna (IIT Patna)**.
+**CET IITP AI** is an AI-powered academic learning, research, and institutional advisory companion built for the **Centre for Educational Technology (CET)** at the **Indian Institute of Technology Patna (IIT Patna)**.
 
 The system empowers prospective applicants, enrolled undergraduates, postgraduates, and faculty by grounding queries strictly in verified public records from the official CET portal ([https://cet.iitp.ac.in/](https://cet.iitp.ac.in/)), while providing a dedicated interactive study workspace for syllabus navigation, lecture note revision, diagnostic quizzes, and audio learning overviews.
 
@@ -42,7 +42,7 @@ The system empowers prospective applicants, enrolled undergraduates, postgraduat
 ## 📁 Repository Structure
 
 ```
-CET-AI/
+CET IITP AI/
 ├── backend/
 │   ├── data/
 │   │   └── cet_knowledge.json       # Pre-indexed public CET records & syllabi
@@ -172,7 +172,7 @@ python -m pytest backend/tests/test_chatbot.py -v
 ## 🔒 Security & Disclaimers
 
 - **Credential Safety**: The assistant will never prompt for or store student passwords, portal logins, or private credentials.
-- **Institutional Identity**: CET AI is an academic project prototype developed for demonstration and study aid purposes. It is not officially endorsed by IIT Patna. For official circulars and notices, always refer to the official [IIT Patna CET Portal](https://cet.iitp.ac.in/).
+- **Institutional Identity**: CET IITP AI is an academic project prototype developed for demonstration and study aid purposes. It is not officially endorsed by IIT Patna. For official circulars and notices, always refer to the official [IIT Patna CET Portal](https://cet.iitp.ac.in/).
 - **Secret Hygiene**: All environment files (`.env`), database binaries (`*.db`), and cache directories are excluded via `.gitignore` to prevent credential exposure.
 
 ---
