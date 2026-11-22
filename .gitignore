@@ -38,6 +38,14 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# Offline Project Reports & Scratch Materials
+report_materials/
+report_images/
+*.docx
+*.doc
+*.pdf
+FINAL_REPORT_REVIEW.md
+
 # Scratch and text dumps
 *.txt
 
