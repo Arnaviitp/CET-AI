@@ -9,7 +9,8 @@ import {
   ShieldCheck, 
   GraduationCap, 
   Search, 
-  ChevronRight
+  ChevronRight,
+  BookMarked
 } from 'lucide-react';
 import { CET_PROGRAMS, STUDENT_PERSONAS } from '../../data/cetData';
 
@@ -18,6 +19,7 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
 
   const sampleQuestions = [
     "What are the NEP 2020 exit options in BS CSDA?",
+    "Recommend core textbooks for BSc CSDA",
     "What is the continuous assessment weightage in CET evaluation?",
     "When are the Autumn 2025 Mid-Semester examinations?",
     "What is the attendance threshold to avoid exam debarment?"
@@ -44,7 +46,7 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
           </div>
 
           <h1 className="hero-headline">
-            AI-Powered Academic Learning & Research Assistant for <span className="hero-highlight">CET IIT Patna</span>
+            AI-Powered Academic Learning & Study Assistant for <span className="hero-highlight">CET IIT Patna</span>
           </h1>
 
           <p className="hero-subtext">
@@ -115,7 +117,14 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
               onClick={() => onNavigate('tools')}
             >
               <Layers size={20} />
-              <span>Explore Study Tools</span>
+              <span>Study Tools</span>
+            </button>
+            <button 
+              className="btn btn-ghost btn-lg text-white"
+              onClick={() => onNavigate('books')}
+            >
+              <BookMarked size={20} className="text-gold" />
+              <span>Textbooks</span>
             </button>
           </div>
 
@@ -213,6 +222,21 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
               <div className="feature-tag-row">
                 <span className="badge badge-gold">Neural Edge-TTS</span>
                 <span className="badge badge-navy">Speed Scrubbing</span>
+              </div>
+            </div>
+
+            {/* Feature 5 */}
+            <div className="feature-card card card-interactive" onClick={() => onNavigate('books')} style={{ cursor: 'pointer' }}>
+              <div className="feature-icon-box bg-gold-light">
+                <BookMarked size={26} className="text-gold" />
+              </div>
+              <h3 className="feature-title">AI Textbook Recommendations</h3>
+              <p className="feature-desc">
+                Instant core textbook recommendations curated by Google Gemini for CET degree programs (CSDA, AICS, BBA, MBA, MTech, PhD) with syllabus justifications.
+              </p>
+              <div className="feature-tag-row">
+                <span className="badge badge-gold">Gemini 2.5 Flash</span>
+                <span className="badge badge-official">IIT/NIT Curricula</span>
               </div>
             </div>
           </div>

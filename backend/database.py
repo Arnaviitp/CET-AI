@@ -469,6 +469,7 @@ def save_study_artifact(
     content_json: str
 ) -> Dict[str, Any]:
     """Persists or updates a study artifact (summary, quiz, flashcards, study_guide)."""
+    resolved_doc_id = document_id or "default"
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -479,7 +480,7 @@ def save_study_artifact(
                 content_json = excluded.content_json,
                 document_id = excluded.document_id,
                 created_at = CURRENT_TIMESTAMP
-        """, (artifact_id, notebook_id, document_id, artifact_type, content_json))
+        """, (artifact_id, notebook_id, resolved_doc_id, artifact_type, content_json))
         conn.commit()
     finally:
         conn.close()

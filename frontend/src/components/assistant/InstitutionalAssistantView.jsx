@@ -23,10 +23,12 @@ import {
   ChevronRight,
   Database,
   Server,
-  AlertTriangle
+  AlertTriangle,
+  Square,
+  Zap
 } from 'lucide-react';
 import { CET_INSTITUTION_INFO } from '../../data/cetData';
-import { sendChatMessage, checkBackendHealth, fetchKnowledgeCatalog } from '../../services/api';
+import { sendChatMessage, streamChatMessage, checkBackendHealth, fetchKnowledgeCatalog } from '../../services/api';
 
 /**
  * Rich markdown-to-HTML parser for assistant messages.
@@ -211,14 +213,33 @@ How can I assist your academic journey today?`,
   const [knowledgeCatalog, setKnowledgeCatalog] = useState([]);
   const [sessionId] = useState(() => `sess-${Math.random().toString(36).substring(2, 11)}`);
   
-  // Refs for scroll and query handling
+  // Refs for scroll, query handling, and stream abort
   const messagesContainerRef = useRef(null);
   const isFirstRender = useRef(true);
   const handledInitialQuery = useRef(false);
+  const abortControllerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, []);
+
+  const handleStop = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsGenerating(false);
+    setMessages(prev => prev.map(m => m.isStreaming ? { ...m, isStreaming: false } : m));
+  }, []);
 
   const curatedTopics = [
     { label: "BS AICS Curriculum", query: "What is the curriculum and structure of BS in AI & Cyber Security?" },
     { label: "BS CSDA Track", query: "What are the admission eligibility requirements for BS in CSDA?" },
+    { label: "Core Textbooks", query: "What core textbooks are recommended for BSc CSDA and AI & Cyber Security students?" },
     { label: "Evaluation Scheme", query: "What is the evaluation scheme and attendance requirement at CET IIT Patna?" },
     { label: "NEP Exit Options", query: "What are the NEP exit options in BS in AI & Cyber Security?" },
     { label: "Moodle Instructions", query: "How do I access IIT Patna Moodle and what are the instructions?" },
@@ -283,36 +304,115 @@ How can I assist your academic journey today?`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
-    setMessages(prev => [...prev, userMsg]);
+    const asstMsgId = `asst-${Date.now()}`;
+    const initialAsstMsg = {
+      id: asstMsgId,
+      sender: 'assistant',
+      text: '',
+      citations: [],
+      verified: true,
+      engine: 'streaming',
+      isStreaming: true,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+
+    setMessages(prev => [...prev, userMsg, initialAsstMsg]);
     setInput('');
     setIsGenerating(true);
 
-    try {
-      const result = await sendChatMessage(q, sessionId);
-      
-      const asstMsg = {
-        id: `asst-${Date.now()}`,
-        sender: 'assistant',
-        text: result.text,
-        citations: result.citations || [],
-        verified: result.verified,
-        engine: result.engine,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
-      setMessages(prev => [...prev, asstMsg]);
+    try {
+      // Feature 1: Real-time response streaming via SSE
+      await streamChatMessage(
+        q,
+        sessionId,
+        null,
+        {
+          onToken: (chunk) => {
+            setMessages(prev => prev.map(m => {
+              if (m.id === asstMsgId) {
+                return { ...m, text: (m.text || '') + chunk };
+              }
+              return m;
+            }));
+          },
+          onSources: (citations) => {
+            setMessages(prev => prev.map(m => {
+              if (m.id === asstMsgId) {
+                return { ...m, citations: citations || [] };
+              }
+              return m;
+            }));
+          },
+          onDone: (doneData) => {
+            setMessages(prev => prev.map(m => {
+              if (m.id === asstMsgId) {
+                return {
+                  ...m,
+                  isStreaming: false,
+                  verified: doneData.verified ?? true,
+                  engine: doneData.engine || m.engine,
+                  cached: Boolean(doneData.cached)
+                };
+              }
+              return m;
+            }));
+          },
+          onError: (errDetail) => {
+            setMessages(prev => prev.map(m => {
+              if (m.id === asstMsgId) {
+                return {
+                  ...m,
+                  isStreaming: false,
+                  text: m.text ? `${m.text}\n\n⚠️ *Generation interrupted: ${errDetail}*` : `⚠️ Error: ${errDetail}`
+                };
+              }
+              return m;
+            }));
+          }
+        },
+        controller.signal
+      );
     } catch (err) {
-      console.error("Chat error:", err);
-      const errorMsg = {
-        id: `asst-${Date.now()}`,
-        sender: 'assistant',
-        text: `Error connecting to assistant: ${err.message}. Please check if the backend server is running at http://localhost:8000.`,
-        citations: [],
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
-      setMessages(prev => [...prev, errorMsg]);
+      if (err.name === 'AbortError') {
+        // Handled by abort
+        return;
+      }
+      console.warn("SSE streaming failed, falling back to complete JSON response:", err);
+      // Fallback to standard non-streaming endpoint
+      try {
+        const result = await sendChatMessage(q, sessionId);
+        setMessages(prev => prev.map(m => {
+          if (m.id === asstMsgId) {
+            return {
+              ...m,
+              isStreaming: false,
+              text: result.text,
+              citations: result.citations || [],
+              verified: result.verified,
+              engine: result.engine
+            };
+          }
+          return m;
+        }));
+      } catch (fallbackErr) {
+        setMessages(prev => prev.map(m => {
+          if (m.id === asstMsgId) {
+            return {
+              ...m,
+              isStreaming: false,
+              text: `Error connecting to assistant: ${fallbackErr.message}.`,
+              citations: []
+            };
+          }
+          return m;
+        }));
+      }
     } finally {
       setIsGenerating(false);
+      abortControllerRef.current = null;
     }
   }, [input, isGenerating, sessionId]);
 
@@ -457,16 +557,75 @@ How can I assist your academic journey today?`,
                     {isUser ? <User size={18} /> : <Bot size={18} className="text-gold" />}
                   </div>
                   <div className="bubble-content card">
-                    <div className="bubble-meta">
-                      <span className="name font-bold">
-                        {isUser ? 'You' : 'CET Academic Assistant'}
-                      </span>
+                    <div className="bubble-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span className="name font-bold">
+                          {isUser ? 'You' : 'CET Academic Assistant'}
+                        </span>
+                        {!isUser && (m.cached || m.engine?.includes('cached')) && (
+                          <span 
+                            className="badge badge-success" 
+                            style={{ 
+                              fontSize: '10px', 
+                              padding: '2px 7px', 
+                              display: 'inline-flex', 
+                              alignItems: 'center', 
+                              gap: '3px',
+                              background: '#ecfdf5',
+                              color: '#065f46',
+                              border: '1px solid #a7f3d0'
+                            }}
+                            title="Zero LLM overhead: Reused verified answer from bounded in-memory response cache"
+                          >
+                            <Zap size={10} /> Instant Cache Hit
+                          </span>
+                        )}
+                        {!isUser && m.isStreaming && (
+                          <span 
+                            className="badge badge-gold" 
+                            style={{ 
+                              fontSize: '10px', 
+                              padding: '2px 7px', 
+                              display: 'inline-flex', 
+                              alignItems: 'center', 
+                              gap: '3px'
+                            }}
+                          >
+                            <span className="generating-dot" style={{ width: '5px', height: '5px', margin: 0 }}></span>
+                            <span>Streaming live...</span>
+                          </span>
+                        )}
+                      </div>
                       <span className="time font-mono text-xs text-muted">{m.timestamp}</span>
                     </div>
 
                     {/* Rich Formatted Message Text */}
                     <div className="bubble-text">
-                      <FormattedMessage text={m.text} />
+                      {m.isStreaming && !m.text ? (
+                        <div className="generating-indicator" style={{ padding: '8px 0' }}>
+                          <span className="generating-dot"></span>
+                          <span className="generating-dot"></span>
+                          <span className="generating-dot"></span>
+                          <span className="generating-text">Retrieving verified CET sources & streaming response...</span>
+                        </div>
+                      ) : (
+                        <>
+                          <FormattedMessage text={m.text} />
+                          {m.isStreaming && (
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                width: '3px',
+                                height: '14px',
+                                background: 'var(--color-iitp-gold, #d4af37)',
+                                marginLeft: '4px',
+                                verticalAlign: 'middle',
+                                animation: 'pulse 1s infinite'
+                              }}
+                            />
+                          )}
+                        </>
+                      )}
                     </div>
 
                     {/* Citations with Clickable Links */}
@@ -511,7 +670,7 @@ How can I assist your academic journey today?`,
                       </div>
                     )}
 
-                    {!isUser && (
+                    {!isUser && !m.isStreaming && (
                       <div className="bubble-actions">
                         <button 
                           className="btn btn-ghost btn-sm"
@@ -533,22 +692,6 @@ How can I assist your academic journey today?`,
                 </div>
               );
             })}
-
-            {isGenerating && (
-              <div className="assistant-bubble-row asst-row animate-fade-in">
-                <div className="avatar-box">
-                  <Bot size={18} className="text-gold animate-pulse" />
-                </div>
-                <div className="bubble-content card">
-                  <div className="generating-indicator">
-                    <span className="generating-dot"></span>
-                    <span className="generating-dot"></span>
-                    <span className="generating-dot"></span>
-                    <span className="generating-text">Retrieving verified CET sources & assembling citations...</span>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Input Box */}
@@ -568,14 +711,27 @@ How can I assist your academic journey today?`,
                 onChange={(e) => setInput(e.target.value)}
                 disabled={isGenerating}
               />
-              <button 
-                type="submit" 
-                className="btn btn-gold" 
-                disabled={!input.trim() || isGenerating}
-              >
-                <Send size={16} />
-                <span>Submit Query</span>
-              </button>
+              {isGenerating ? (
+                <button 
+                  type="button" 
+                  className="btn btn-secondary" 
+                  onClick={handleStop}
+                  title="Stop generating response"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <Square size={13} fill="currentColor" className="text-error" />
+                  <span>Stop</span>
+                </button>
+              ) : (
+                <button 
+                  type="submit" 
+                  className="btn btn-gold" 
+                  disabled={!input.trim()}
+                >
+                  <Send size={16} />
+                  <span>Submit Query</span>
+                </button>
+              )}
             </form>
           </div>
         </div>

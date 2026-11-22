@@ -10,8 +10,17 @@ from backend.services.vector_store import vector_store
 
 @pytest.fixture(scope="module", autouse=True)
 def setup_test_environment():
-    """Initializes the database schema before test runs."""
+    """Initializes the database schema before test runs and cleans up test notebooks on teardown."""
     init_db()
+    yield
+    from backend.database import delete_notebook_db, get_db_connection
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT id FROM notebooks WHERE id LIKE 'test-%' OR title = 'Computer Science Notebook'")
+    rows = cur.fetchall()
+    conn.close()
+    for r in rows:
+        delete_notebook_db(r[0])
 
 @pytest.fixture
 def client():

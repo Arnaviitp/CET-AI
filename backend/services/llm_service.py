@@ -4,21 +4,25 @@ IITP CET AI — Multi-Provider LLM Integration & Fallback Service
 This service provides robust, grounded text generation with automatic failover:
   1. Primary Provider: Google Gemini (gemini-3.5-flash-lite)
      - Fast, cost-efficient, 1M context window for academic document analysis.
-  2. Secondary Provider: OpenRouter (openai/gpt-4o-mini)
-     - Automatically activated if Gemini returns an error or exceeds timeout.
-  3. Deterministic Grounded Fallback:
-     - If both cloud APIs fail or are unconfigured, synthesizes an answer directly
+  2. Fallback Provider: Groq (openai/gpt-oss-120b)
+     - Ultra-low latency, high throughput secondary failover when Gemini is unavailable.
+  3. Secondary Provider: OpenRouter (openai/gpt-4o-mini)
+     - Extended multi-model failover tier.
+  4. Deterministic Grounded Fallback:
+     - If all cloud APIs fail or are unconfigured, synthesizes an answer directly
        from retrieved document text and verified citations. Never crashes.
-  4. Async Non-blocking Execution:
+  5. Async Non-blocking Execution:
      - Uses Python's asyncio event loop with loop.run_in_executor() so long-running
        LLM network calls never freeze the FastAPI server.
 """
 
 import asyncio
+import json
 import logging
 import os
+import threading
 import requests
-from typing import List, Dict, Any, Tuple, Optional
+from typing import List, Dict, Any, Tuple, Optional, AsyncIterator
 from ..config import settings
 from ..models.schemas import Citation
 
@@ -42,7 +46,9 @@ class LLMService:
         self.api_key = settings.GEMINI_API_KEY
         self.model_name = settings.GEMINI_MODEL
         self._gemini_client = None
+        self._groq_client = None
         self._init_gemini()
+        self._init_groq()
 
     def _init_gemini(self):
         """Initializes Google Gemini if API key is configured in environment."""
@@ -57,6 +63,19 @@ class LLMService:
                 self._gemini_client = None
         else:
             logger.info("No GEMINI_API_KEY provided. Operating in dual-provider / grounded mode.")
+
+    def _init_groq(self):
+        """Initializes Groq client if API key is configured in environment."""
+        if settings.GROQ_API_KEY:
+            try:
+                from groq import Groq
+                self._groq_client = Groq(api_key=settings.GROQ_API_KEY)
+                logger.info(f"Groq generative AI client initialized with model '{settings.GROQ_MODEL}'.")
+            except Exception as e:
+                logger.warning(f"Failed to initialize Groq SDK client: {e}")
+                self._groq_client = None
+        else:
+            logger.info("No GROQ_API_KEY provided.")
 
     def _format_context(self, retrieved_chunks: List[Dict[str, Any]]) -> str:
         """Formats retrieved chunks into numbered context blocks for prompt injection."""
@@ -81,6 +100,53 @@ class LLMService:
         if response and response.text:
             return response.text
         raise RuntimeError("Empty response received from Gemini API")
+
+    def _call_groq(self, prompt: str, system_prompt: Optional[str] = None) -> str:
+        """Synchronous Groq generation call executed in thread pool."""
+        if not settings.GROQ_API_KEY:
+            raise ValueError("Groq API key not configured")
+
+        messages = [
+            {"role": "system", "content": system_prompt or SYSTEM_PROMPT},
+            {"role": "user", "content": prompt}
+        ]
+
+        if self._groq_client:
+            try:
+                completion = self._groq_client.chat.completions.create(
+                    model=settings.GROQ_MODEL,
+                    messages=messages,
+                    temperature=0.2,
+                    max_tokens=2048,
+                    timeout=settings.LLM_TIMEOUT_SECONDS
+                )
+                if completion and completion.choices and completion.choices[0].message.content:
+                    return completion.choices[0].message.content
+            except Exception as e:
+                logger.warning(f"Groq SDK call failed: {e}. Trying HTTP endpoint.")
+
+        # HTTP fallback
+        headers = {
+            "Authorization": f"Bearer {settings.GROQ_API_KEY}",
+            "Content-Type": "application/json"
+        }
+        payload = {
+            "model": settings.GROQ_MODEL,
+            "messages": messages,
+            "temperature": 0.2,
+            "max_tokens": 2048
+        }
+        res = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers=headers,
+            json=payload,
+            timeout=settings.LLM_TIMEOUT_SECONDS
+        )
+        if res.status_code == 200:
+            data = res.json()
+            return data["choices"][0]["message"]["content"]
+        else:
+            raise RuntimeError(f"Groq returned HTTP {res.status_code}: {res.text[:200]}")
 
     def _call_openrouter(self, prompt: str, system_prompt: Optional[str] = None) -> str:
         """Synchronous OpenRouter generation call executed in thread pool."""
@@ -114,9 +180,209 @@ class LLMService:
         else:
             raise RuntimeError(f"OpenRouter returned HTTP {res.status_code}: {res.text[:200]}")
 
+    def _stream_gemini(self, prompt: str, system_prompt: Optional[str] = None):
+        """Synchronous generator yielding real text chunks from Google Gemini streaming."""
+        if not self._gemini_client:
+            raise ValueError("Gemini client not initialized")
+        full_p = f"{system_prompt}\n\n{prompt}" if system_prompt else prompt
+        response = self._gemini_client.generate_content(full_p, stream=True)
+        for chunk in response:
+            if chunk and chunk.text:
+                yield chunk.text
+
+    def _stream_groq(self, prompt: str, system_prompt: Optional[str] = None):
+        """Synchronous generator yielding real text chunks from Groq streaming."""
+        if not settings.GROQ_API_KEY:
+            raise ValueError("Groq API key not configured")
+
+        messages = [
+            {"role": "system", "content": system_prompt or SYSTEM_PROMPT},
+            {"role": "user", "content": prompt}
+        ]
+
+        if self._groq_client:
+            try:
+                stream = self._groq_client.chat.completions.create(
+                    model=settings.GROQ_MODEL,
+                    messages=messages,
+                    temperature=0.2,
+                    max_tokens=1024,
+                    stream=True,
+                    timeout=settings.LLM_TIMEOUT_SECONDS
+                )
+                for chunk in stream:
+                    delta = chunk.choices[0].delta.content if chunk.choices else ""
+                    if delta:
+                        yield delta
+                return
+            except Exception as e:
+                logger.warning(f"Groq SDK streaming failed: {e}. Trying HTTP streaming.")
+
+        headers = {
+            "Authorization": f"Bearer {settings.GROQ_API_KEY}",
+            "Content-Type": "application/json"
+        }
+        payload = {
+            "model": settings.GROQ_MODEL,
+            "messages": messages,
+            "temperature": 0.2,
+            "max_tokens": 1024,
+            "stream": True
+        }
+        res = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers=headers,
+            json=payload,
+            stream=True,
+            timeout=settings.LLM_TIMEOUT_SECONDS
+        )
+        if res.status_code != 200:
+            raise RuntimeError(f"Groq streaming returned HTTP {res.status_code}: {res.text[:200]}")
+
+        for line in res.iter_lines():
+            if line:
+                line_str = line.decode("utf-8") if isinstance(line, bytes) else line
+                if line_str.startswith("data: "):
+                    data_str = line_str[6:].strip()
+                    if data_str == "[DONE]":
+                        break
+                    try:
+                        parsed = json.loads(data_str)
+                        delta = parsed["choices"][0].get("delta", {}).get("content", "")
+                        if delta:
+                            yield delta
+                    except Exception:
+                        continue
+
+    def _stream_openrouter(self, prompt: str, system_prompt: Optional[str] = None):
+        """Synchronous generator yielding real text chunks from OpenRouter SSE streaming."""
+        if not settings.OPENROUTER_API_KEY:
+            raise ValueError("OpenRouter API key not configured")
+        
+        headers = {
+            "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://cet.iitp.ac.in",
+            "X-Title": "CET AI Academic Assistant"
+        }
+        payload = {
+            "model": settings.OPENROUTER_MODEL,
+            "messages": [
+                {"role": "system", "content": system_prompt or SYSTEM_PROMPT},
+                {"role": "user", "content": prompt}
+            ],
+            "temperature": 0.2,
+            "max_tokens": 1024,
+            "stream": True
+        }
+        res = requests.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers=headers,
+            json=payload,
+            stream=True,
+            timeout=settings.LLM_TIMEOUT_SECONDS
+        )
+        if res.status_code != 200:
+            raise RuntimeError(f"OpenRouter streaming returned HTTP {res.status_code}: {res.text[:200]}")
+
+        for line in res.iter_lines():
+            if line:
+                line_str = line.decode("utf-8") if isinstance(line, bytes) else line
+                if line_str.startswith("data: "):
+                    data_str = line_str[6:].strip()
+                    if data_str == "[DONE]":
+                        break
+                    try:
+                        parsed = json.loads(data_str)
+                        delta = parsed["choices"][0].get("delta", {}).get("content", "")
+                        if delta:
+                            yield delta
+                    except Exception:
+                        continue
+
+    async def _async_generator_from_sync(self, sync_gen_func, *args, **kwargs) -> AsyncIterator[str]:
+        """
+        Bridges a blocking synchronous generator into an asynchronous iterator
+        using a worker thread and asyncio.Queue without blocking the event loop.
+        """
+        loop = asyncio.get_running_loop()
+        queue = asyncio.Queue(maxsize=100)
+        SENTINEL = object()
+        exception_box = []
+
+        def producer():
+            try:
+                for item in sync_gen_func(*args, **kwargs):
+                    future = asyncio.run_coroutine_threadsafe(queue.put(item), loop)
+                    future.result()
+            except Exception as exc:
+                exception_box.append(exc)
+            finally:
+                asyncio.run_coroutine_threadsafe(queue.put(SENTINEL), loop)
+
+        thread = threading.Thread(target=producer, daemon=True)
+        thread.start()
+
+        while True:
+            item = await queue.get()
+            if item is SENTINEL:
+                break
+            yield item
+
+        if exception_box:
+            raise exception_box[0]
+
+    async def stream_raw_completion(self, prompt: str, system_prompt: Optional[str] = None) -> AsyncIterator[Tuple[str, str]]:
+        """
+        Attempts Primary (Gemini streaming) -> Fallback (Groq streaming) -> Secondary (OpenRouter streaming) -> raises RuntimeError.
+        Yields (chunk_str, engine_name).
+        Guarantees: If a provider fails mid-stream after yielding tokens, it raises rather than corrupting
+        the stream with a second provider's different completion.
+        """
+        if self._gemini_client:
+            engine = self.model_name if self.model_name.startswith("gemini") else f"gemini-{self.model_name}"
+            yielded_any = False
+            try:
+                async for chunk in self._async_generator_from_sync(self._stream_gemini, prompt, system_prompt):
+                    yielded_any = True
+                    yield chunk, engine
+                return
+            except Exception as e:
+                logger.warning(f"Primary provider (Gemini) streaming failed: {e}")
+                if yielded_any:
+                    raise e
+
+        if settings.GROQ_API_KEY:
+            engine = f"groq-{settings.GROQ_MODEL}"
+            yielded_any = False
+            try:
+                async for chunk in self._async_generator_from_sync(self._stream_groq, prompt, system_prompt):
+                    yielded_any = True
+                    yield chunk, engine
+                return
+            except Exception as e:
+                logger.warning(f"Fallback provider (Groq) streaming failed: {e}")
+                if yielded_any:
+                    raise e
+
+        if settings.OPENROUTER_API_KEY:
+            engine = f"openrouter-{settings.OPENROUTER_MODEL}"
+            yielded_any = False
+            try:
+                async for chunk in self._async_generator_from_sync(self._stream_openrouter, prompt, system_prompt):
+                    yielded_any = True
+                    yield chunk, engine
+                return
+            except Exception as e:
+                logger.warning(f"Secondary provider (OpenRouter) streaming failed: {e}")
+                if yielded_any:
+                    raise e
+
+        raise RuntimeError("No LLM streaming provider available.")
+
     async def generate_completion(self, prompt: str, system_prompt: Optional[str] = None) -> Tuple[str, str]:
         """
-        Attempts Primary (Gemini) -> Secondary (OpenRouter) -> raises RuntimeError if both unavailable.
+        Attempts Primary (Gemini) -> Fallback (Groq) -> Secondary (OpenRouter) -> raises RuntimeError if all unavailable.
         Returns (raw_text, engine_name).
         """
         loop = asyncio.get_running_loop()
@@ -131,7 +397,18 @@ class LLMService:
                     engine = self.model_name if self.model_name.startswith("gemini") else f"gemini-{self.model_name}"
                     return ans_text.strip(), engine
             except Exception as e:
-                logger.warning(f"Primary provider (Gemini) failed: {e}. Trying secondary provider.")
+                logger.warning(f"Primary provider (Gemini) failed: {e}. Trying fallback provider.")
+
+        if settings.GROQ_API_KEY:
+            try:
+                ans_text = await asyncio.wait_for(
+                    loop.run_in_executor(None, self._call_groq, prompt, system_prompt),
+                    timeout=settings.LLM_TIMEOUT_SECONDS
+                )
+                if ans_text and ans_text.strip():
+                    return ans_text.strip(), f"groq-{settings.GROQ_MODEL}"
+            except Exception as e:
+                logger.warning(f"Fallback provider (Groq) failed: {e}. Trying secondary provider.")
 
         if settings.OPENROUTER_API_KEY:
             try:
@@ -287,9 +564,37 @@ class LLMService:
                     engine_name = self.model_name if self.model_name.startswith("gemini") else f"gemini-{self.model_name}"
                     return ans_text, citations, "high", engine_name
             except Exception as e:
-                logger.warning(f"Primary provider (Gemini) encountered error/timeout: {e}. Attempting secondary provider.")
+                logger.warning(f"Primary provider (Gemini) encountered error/timeout: {e}. Attempting fallback provider.")
 
-        # Case 3: Try Secondary Provider (OpenRouter)
+        # Case 3: Try Fallback Provider (Groq)
+        if settings.GROQ_API_KEY:
+            try:
+                ans_text = await asyncio.wait_for(
+                    loop.run_in_executor(None, self._call_groq, full_prompt),
+                    timeout=settings.LLM_TIMEOUT_SECONDS
+                )
+                if ans_text and ans_text.strip():
+                    ans_text = ans_text.strip()
+                    
+                    if "http" not in ans_text:
+                        source_links = ["\n\n### Verified Source References:"]
+                        seen_urls = set()
+                        for c in citations:
+                            if c.source_url not in seen_urls:
+                                seen_urls.add(c.source_url)
+                                source_links.append(f"• [{c.doc_title}]({c.source_url})")
+                        ans_text += "\n" + "\n".join(source_links)
+
+                    if "officially endorsed" not in ans_text.lower():
+                        ans_text += (
+                            f"\n\n---\n*Disclaimer: CET AI is an independent academic prototype and is not officially endorsed by IIT Patna. "
+                            f"Official portal: [{settings.OFFICIAL_PORTAL}]({settings.OFFICIAL_PORTAL}).*"
+                        )
+                    return ans_text, citations, "high", f"groq-{settings.GROQ_MODEL}"
+            except Exception as e:
+                logger.warning(f"Fallback provider (Groq) encountered error/timeout: {e}. Attempting secondary provider.")
+
+        # Case 4: Try Secondary Provider (OpenRouter)
         if settings.OPENROUTER_API_KEY:
             try:
                 ans_text = await asyncio.wait_for(
@@ -318,8 +623,8 @@ class LLMService:
             except Exception as e:
                 logger.warning(f"Secondary provider (OpenRouter) encountered error/timeout: {e}. Falling back to verified grounded engine.")
 
-        # Case 4: Final Deterministic Verified Grounded Engine Fallback
-        had_remote_apis = bool(self._gemini_client or settings.OPENROUTER_API_KEY)
+        # Case 5: Final Deterministic Verified Grounded Engine Fallback
+        had_remote_apis = bool(self._gemini_client or settings.GROQ_API_KEY or settings.OPENROUTER_API_KEY)
         engine_name = "verified-grounded-fallback" if had_remote_apis else "verified-grounded-engine"
         notice = "LLM synthesis service temporarily offline. Presenting verified excerpts directly from public records." if had_remote_apis else ""
         response_text = self._build_grounded_fallback_response(
@@ -330,6 +635,127 @@ class LLMService:
         )
         confidence = "medium" if had_remote_apis else "high"
         return response_text, citations, confidence, engine_name
+
+    async def stream_answer(
+        self,
+        query: str,
+        retrieved_chunks: List[Dict[str, Any]],
+        has_sufficient_context: bool
+    ) -> AsyncIterator[Tuple[str, Dict[str, Any]]]:
+        """
+        Asynchronously streams answers for the institutional chatbot.
+        Yields (event_type, payload_dict) tuples:
+          - ("token", {"text": chunk})
+          - ("sources", {"citations": [...]})
+          - ("done", {"confidence": ..., "engine": ..., "retrieval_count": ..., "full_text": ...})
+          - ("error", {"detail": ...})
+        """
+        citations = []
+        for c in retrieved_chunks:
+            citations.append(Citation(
+                doc_title=c["page_title"],
+                source_url=c["source_url"],
+                page=c.get("page_number", 1),
+                retrieval_date=c["retrieval_date"],
+                label=c.get("label", c["page_title"]),
+                snippet=c.get("snippet")
+            ))
+
+        # Case 1: Insufficient context
+        if not has_sufficient_context or not retrieved_chunks:
+            fallback = self._build_grounded_fallback_response(
+                query=query,
+                retrieved_chunks=[],
+                has_sufficient_context=False
+            )
+            yield ("token", {"text": fallback})
+            yield ("sources", {"citations": []})
+            yield ("done", {
+                "confidence": "none",
+                "engine": "retriever-filter",
+                "retrieval_count": 0,
+                "full_text": fallback
+            })
+            return
+
+        # Prepare verified context prompt
+        context_str = self._format_context(retrieved_chunks)
+        full_prompt = (
+            f"{SYSTEM_PROMPT}\n\n"
+            f"--- VERIFIED CONTEXT PASSAGES FROM IIT PATNA CET ---\n{context_str}\n\n"
+            f"--- STUDENT QUESTION ---\n{query}\n\n"
+            f"Please provide an accurate, helpful answer grounded strictly in the context above. "
+            f"Structure clearly with Markdown headings (###), bold highlights, and bullet points. "
+            f"Include clickable markdown links [Page Title](source_url) for any cited facts. "
+            f"If the context does not answer a specific part, explicitly state that."
+        )
+
+        full_text = []
+        engine_used = "unknown"
+        confidence = "high"
+        stream_succeeded = False
+
+        try:
+            async for chunk, engine in self.stream_raw_completion(full_prompt):
+                engine_used = engine
+                full_text.append(chunk)
+                yield ("token", {"text": chunk})
+            stream_succeeded = True
+        except Exception as e:
+            logger.warning(f"Streaming error occurred: {e}")
+            if full_text:
+                # If partial text was already yielded, notify client of interruption
+                yield ("error", {"detail": f"AI response stream interrupted: {str(e)}"})
+                return
+
+        # Fallback if streaming produced no tokens at all
+        if not stream_succeeded and not full_text:
+            had_remote_apis = bool(self._gemini_client or settings.GROQ_API_KEY or settings.OPENROUTER_API_KEY)
+            engine_used = "verified-grounded-fallback" if had_remote_apis else "verified-grounded-engine"
+            notice = "LLM synthesis service temporarily offline. Presenting verified excerpts directly from public records." if had_remote_apis else ""
+            fallback_text = self._build_grounded_fallback_response(
+                query=query,
+                retrieved_chunks=retrieved_chunks,
+                has_sufficient_context=True,
+                api_notice=notice
+            )
+            confidence = "medium" if had_remote_apis else "high"
+            yield ("token", {"text": fallback_text})
+            full_text = [fallback_text]
+
+        # Post-process references & disclaimer if needed
+        accumulated = "".join(full_text)
+        extra_parts = []
+        if "http" not in accumulated and citations:
+            source_links = ["\n\n### Verified Source References:"]
+            seen_urls = set()
+            for c in citations:
+                if c.source_url not in seen_urls:
+                    seen_urls.add(c.source_url)
+                    source_links.append(f"• [{c.doc_title}]({c.source_url})")
+            extra_parts.append("\n" + "\n".join(source_links))
+
+        if "officially endorsed" not in accumulated.lower():
+            extra_parts.append(
+                f"\n\n---\n*Disclaimer: CET AI is an independent academic prototype and is not officially endorsed by IIT Patna. "
+                f"Official portal: [{settings.OFFICIAL_PORTAL}]({settings.OFFICIAL_PORTAL}).*"
+            )
+
+        if extra_parts:
+            extra_text = "".join(extra_parts)
+            full_text.append(extra_text)
+            yield ("token", {"text": extra_text})
+
+        # Send structured sources event
+        yield ("sources", {"citations": [c.model_dump() for c in citations]})
+
+        # Send structured done event
+        yield ("done", {
+            "confidence": confidence,
+            "engine": engine_used,
+            "retrieval_count": len(retrieved_chunks),
+            "full_text": "".join(full_text)
+        })
 
     def _format_notebook_context(self, retrieved_chunks: List[Dict[str, Any]]) -> str:
         """Formats user document chunks inside defensive untrusted data boundaries."""
@@ -473,7 +899,28 @@ class LLMService:
                         self.model_name
                     )
             except Exception as e:
-                logger.warning(f"Gemini generation error in notebook QA: {e}. Trying secondary provider.")
+                logger.warning(f"Gemini generation error in notebook QA: {e}. Trying fallback provider.")
+
+        # Try Groq
+        if settings.GROQ_API_KEY:
+            try:
+                ans_text = await asyncio.wait_for(
+                    loop.run_in_executor(None, self._call_groq, prompt, copilot_system_prompt),
+                    timeout=settings.LLM_TIMEOUT_SECONDS
+                )
+                if ans_text and ans_text.strip():
+                    is_unsupported = any(p in ans_text.lower() for p in [
+                        "do not contain information", "does not contain information",
+                        "cannot find", "no information", "not found in the provided"
+                    ])
+                    return (
+                        ans_text.strip(),
+                        [] if is_unsupported else citations,
+                        "none" if is_unsupported else "high",
+                        f"groq-{settings.GROQ_MODEL}"
+                    )
+            except Exception as e:
+                logger.warning(f"Groq generation error in notebook QA: {e}. Trying secondary provider.")
 
         # Try OpenRouter
         if settings.OPENROUTER_API_KEY:
@@ -504,6 +951,126 @@ class LLMService:
             notebook_title=notebook_title
         )
         return fallback, citations, "medium", "grounded-document-engine"
+
+    async def stream_notebook_answer(
+        self,
+        query: str,
+        retrieved_chunks: List[Dict[str, Any]],
+        has_sufficient_context: bool,
+        chat_history: Optional[List[Dict[str, str]]] = None,
+        notebook_title: str = ""
+    ) -> AsyncIterator[Tuple[str, Dict[str, Any]]]:
+        """
+        Asynchronously streams answers grounded in notebook documents.
+        Yields (event_type, payload_dict) tuples.
+        """
+        citations = []
+        for c in retrieved_chunks:
+            doc_name = c.get("filename") or c.get("document_title") or "Study Material"
+            page_num = c.get("page_number", 1)
+            citations.append(Citation(
+                doc_title=doc_name,
+                source_url=f"#page-{page_num}",
+                page=page_num,
+                retrieval_date="User Document",
+                label=f"{doc_name}, Page {page_num}",
+                snippet=c.get("snippet") or c.get("text", "")[:200]
+            ))
+
+        if not has_sufficient_context or not retrieved_chunks:
+            fallback = self._build_notebook_fallback_response(
+                query=query,
+                retrieved_chunks=[],
+                has_sufficient_context=False,
+                notebook_title=notebook_title
+            )
+            yield ("token", {"text": fallback})
+            yield ("sources", {"citations": []})
+            yield ("done", {
+                "confidence": "none",
+                "engine": "retriever-filter",
+                "retrieval_count": 0,
+                "full_text": fallback
+            })
+            return
+
+        context_str = self._format_notebook_context(retrieved_chunks)
+        history_str = ""
+        if chat_history:
+            recent_turns = chat_history[-6:]
+            formatted_turns = []
+            for t in recent_turns:
+                sender = "Student" if t.get("sender") == "user" else "Assistant"
+                formatted_turns.append(f"{sender}: {t.get('text', '')}")
+            if formatted_turns:
+                history_str = "\n--- RECENT NOTEBOOK CONVERSATION HISTORY ---\n" + "\n".join(formatted_turns) + "\n"
+
+        copilot_system_prompt = (
+            f"You are an AI Academic Study Assistant analyzing the document '{notebook_title}'. "
+            f"Answer questions using ONLY information found in the uploaded document passages provided. "
+            f"Do NOT reference unrelated institutional policies, university portals, or unmentioned courses."
+        )
+
+        prompt = (
+            f"You are an AI Study Assistant analyzing the uploaded document '{notebook_title}'.\n\n"
+            f"<<<STUDENT_DOCUMENT_CONTEXT_START>>>\n"
+            f"{context_str}\n"
+            f"<<<STUDENT_DOCUMENT_CONTEXT_END>>>\n"
+            f"{history_str}\n"
+            f"--- STUDENT QUESTION ---\n"
+            f"{query}\n\n"
+            f"INSTRUCTIONS:\n"
+            f"1. Answer using ONLY information found in the document context above.\n"
+            f"2. Cite your sources in the text using format [DocumentName, Page X].\n"
+            f"3. If the document passages do NOT contain the answer, say clearly: "
+            f"'The uploaded document does not contain information to answer this question.'\n"
+            f"4. Format with clean Markdown headings (###), bold terms, and bullet points."
+        )
+
+        full_text = []
+        engine_used = "unknown"
+        confidence = "high"
+        stream_succeeded = False
+
+        try:
+            async for chunk, engine in self.stream_raw_completion(prompt, system_prompt=copilot_system_prompt):
+                engine_used = engine
+                full_text.append(chunk)
+                yield ("token", {"text": chunk})
+            stream_succeeded = True
+        except Exception as e:
+            logger.warning(f"Notebook QA streaming error: {e}")
+            if full_text:
+                yield ("error", {"detail": f"Streaming interrupted: {str(e)}"})
+                return
+
+        if not stream_succeeded and not full_text:
+            fallback = self._build_notebook_fallback_response(
+                query=query,
+                retrieved_chunks=retrieved_chunks,
+                has_sufficient_context=True,
+                notebook_title=notebook_title
+            )
+            confidence = "medium"
+            engine_used = "grounded-document-engine"
+            yield ("token", {"text": fallback})
+            full_text = [fallback]
+
+        accumulated = "".join(full_text)
+        is_unsupported = any(p in accumulated.lower() for p in [
+            "do not contain information", "does not contain information",
+            "cannot find", "no information", "not found in the provided"
+        ])
+        final_citations = [] if is_unsupported else citations
+        final_confidence = "none" if is_unsupported else confidence
+
+        yield ("sources", {"citations": [c.model_dump() for c in final_citations]})
+        yield ("done", {
+            "confidence": final_confidence,
+            "engine": engine_used,
+            "retrieval_count": len(retrieved_chunks),
+            "full_text": accumulated
+        })
 
 llm_service = LLMService()
 

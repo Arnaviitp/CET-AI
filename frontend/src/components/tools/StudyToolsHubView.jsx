@@ -6,13 +6,15 @@ import {
   BookOpen, 
   Headphones, 
   ArrowRight, 
-  Sparkles
+  Sparkles,
+  BookMarked
 } from 'lucide-react';
 import QuizView from '../workspace/QuizView';
 import FlashcardView from '../workspace/FlashcardView';
 import SummaryView from '../workspace/SummaryView';
 import StudyGuideView from '../workspace/StudyGuideView';
 import AudioOverviewView from '../workspace/AudioOverviewView';
+import BookRecommenderView from './BookRecommenderView';
 
 export default function StudyToolsHubView({ 
   notebooks = [], 
@@ -61,6 +63,13 @@ export default function StudyToolsHubView({
       icon: Headphones, 
       count: 'Spoken Podcast', 
       desc: 'Listen to 3-minute conversational audio capsules on the go.' 
+    },
+    { 
+      id: 'books', 
+      name: 'Curriculum Textbooks', 
+      icon: BookMarked, 
+      count: 'Gemini AI', 
+      desc: 'Foundational textbooks recommended for your CET degree program.' 
     }
   ];
 
@@ -191,6 +200,19 @@ export default function StudyToolsHubView({
               <AudioOverviewView 
                 audioOverview={activeNotebook?.audioOverview} 
                 notebookTitle={activeNotebook?.title} 
+                documentTitle={activeNotebook?.documentTitle}
+                summary={activeNotebook?.summary}
+                onSaveAudioOverview={(audioData) => onUpdateStudyTool?.(activeNotebook?.id, 'audioOverview', audioData)}
+              />
+            )}
+
+            {selectedTool === 'books' && (
+              <BookRecommenderView 
+                initialCourse={activeNotebook?.programTag || 'CSDA'}
+                notebookId={activeNotebook?.id}
+                notebookTitle={activeNotebook?.title}
+                onSaveToNotebook={(bookData) => onUpdateStudyTool?.(activeNotebook?.id, 'bookRecommendations', bookData)}
+                embedded={true}
               />
             )}
           </div>

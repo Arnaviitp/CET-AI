@@ -411,3 +411,325 @@ export async function saveNotebookArtifact(notebookId, artifactType, content, do
   return null;
 }
 
+// =========================================================================
+// Real-Time Server-Sent Events (SSE) Streaming Client (Feature 1)
+// =========================================================================
+
+/**
+ * Consumes Server-Sent Events from a fetch ReadableStream.
+ */
+async function consumeSseStream(response, { onToken, onSources, onDone, onError }) {
+  if (!response.body) {
+    throw new Error("ReadableStream not supported by this browser.");
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop(); // Keep incomplete line in buffer
+
+      let currentEvent = null;
+      let currentData = [];
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          if (currentEvent && currentData.length > 0) {
+            const dataStr = currentData.join('\n');
+            let parsed = null;
+            try {
+              parsed = JSON.parse(dataStr);
+            } catch {
+              parsed = dataStr;
+            }
+
+            if (currentEvent === 'token' && onToken) {
+              onToken(parsed?.text ?? parsed);
+            } else if (currentEvent === 'sources' && onSources) {
+              onSources(parsed?.citations ?? parsed);
+            } else if (currentEvent === 'done' && onDone) {
+              onDone(parsed);
+            } else if (currentEvent === 'error' && onError) {
+              onError(parsed?.detail ?? parsed);
+            }
+          }
+          currentEvent = null;
+          currentData = [];
+          continue;
+        }
+
+        if (trimmed.startsWith('event: ')) {
+          currentEvent = trimmed.substring(7).trim();
+        } else if (trimmed.startsWith('data: ')) {
+          currentData.push(trimmed.substring(6).trim());
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Streams an institutional chatbot answer in real-time using SSE.
+ */
+export async function streamChatMessage(
+  query,
+  sessionId = null,
+  documentId = null,
+  callbacks = {},
+  signal = null
+) {
+  const { onToken, onSources, onDone, onError } = callbacks;
+  try {
+    const res = await fetch(`${API_BASE_URL}/chat/stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        query: query.trim(),
+        session_id: sessionId,
+        document_id: documentId,
+      }),
+      signal,
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || `Server returned status ${res.status}`);
+    }
+
+    const isCacheHit = res.headers.get('x-cache') === 'HIT';
+
+    await consumeSseStream(res, {
+      onToken,
+      onSources,
+      onDone: (doneData) => {
+        if (onDone) {
+          onDone({
+            ...doneData,
+            cached: isCacheHit || Boolean(doneData?.cached)
+          });
+        }
+      },
+      onError
+    });
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      console.log('Chat response stream aborted by user.');
+      return;
+    }
+    console.error('Error in streamChatMessage:', err);
+    if (onError) onError(err.message || 'Stream connection failed.');
+    throw err;
+  }
+}
+
+/**
+ * Streams a notebook RAG QA answer in real-time using SSE.
+ */
+export async function streamNotebookChatMessage(
+  notebookId,
+  query,
+  sessionId = null,
+  history = [],
+  documentId = null,
+  callbacks = {},
+  signal = null
+) {
+  const { onToken, onSources, onDone, onError } = callbacks;
+  try {
+    const formattedHistory = (history || []).map(h => ({
+      sender: h.sender === 'user' ? 'user' : 'assistant',
+      text: h.text || h.content || ''
+    }));
+
+    const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/chat/stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        query: query.trim(),
+        session_id: sessionId,
+        document_id: documentId,
+        chat_history: formattedHistory
+      }),
+      signal,
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || `Server returned status ${res.status}`);
+    }
+
+    await consumeSseStream(res, {
+      onToken,
+      onSources,
+      onDone,
+      onError
+    });
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      console.log('Notebook stream aborted by user.');
+      return;
+    }
+    console.error('Error in streamNotebookChatMessage:', err);
+    if (onError) onError(err.message || 'Stream connection failed.');
+    throw err;
+  }
+}
+
+// =========================================================================
+// Anki Flashcard Package Export (Feature 3)
+// =========================================================================
+
+/**
+ * Triggers Anki .apkg package export and browser file download.
+ * @param {string} notebookId
+ * @param {Array} flashcards
+ * @param {string} documentId
+ * @param {string} deckName
+ */
+export async function exportFlashcardsToAnki(notebookId, flashcards = null, documentId = null, deckName = null) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/study/flashcards/export`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        flashcards: flashcards && flashcards.length > 0 ? flashcards : undefined,
+        document_id: documentId || undefined,
+        deck_name: deckName || undefined,
+      }),
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || `Export failed with HTTP ${res.status}`);
+    }
+
+    const blob = await res.blob();
+    const disposition = res.headers.get('Content-Disposition') || '';
+    const match = disposition.match(/filename="?([^"]+)"?/);
+    const filename = match ? match[1] : `${deckName || 'flashcards'}_anki.apkg`;
+
+    // Trigger browser file download
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+
+    return { success: true, filename };
+  } catch (err) {
+    console.error('Failed to export Anki flashcards:', err);
+    throw err;
+  }
+}
+
+/**
+ * Fetches verified CET IIT Patna programs supported by the book recommendation engine.
+ */
+export async function fetchSupportedCourses() {
+  try {
+    const res = await fetch(`${API_BASE_URL}/books/courses`);
+    if (res.ok) {
+      return await res.json();
+    }
+    return { total: 0, courses: [] };
+  } catch (err) {
+    console.warn("Could not fetch supported courses from backend:", err);
+    return {
+      total: 10,
+      courses: [
+        { name: "BSc Computer Science and Data Analytics (CSDA)", acronym: "CSDA", level: "UG / Bachelor of Science" },
+        { name: "BSc Artificial Intelligence and Cyber Security (AICS)", acronym: "AICS", level: "UG / Bachelor of Science" },
+        { name: "Bachelor of Business Administration (BBA)", acronym: "BBA", level: "UG / Management" },
+        { name: "BBA - MBA (Integrated)", acronym: "BBA-MBA", level: "Integrated / Dual Degree" },
+        { name: "BS - MS in Artificial Intelligence (AICS)", acronym: "BS-MS", level: "Integrated / AI Dual Degree" },
+        { name: "Master of Business Administration (MBA)", acronym: "MBA", level: "PG / Master of Business" },
+        { name: "MBA Gen AI & Project Management", acronym: "MBA GenAI", level: "PG / Executive & Tech" },
+        { name: "MTech Artificial Intelligence and Data Science Engineering", acronym: "MTech AI", level: "PG / Master of Technology" },
+        { name: "MTech Computer Science and Engineering", acronym: "MTech CSE", level: "PG / Master of Technology" },
+        { name: "PhD", acronym: "PhD", level: "Doctoral / Advanced Research" }
+      ]
+    };
+  }
+}
+
+/**
+ * Requests AI-curated core textbook recommendations for a given CET program.
+ * @param {string} course Program name, acronym, or query string (e.g. 'CSDA')
+ * @param {string} notebookId Optional notebook ID to associate
+ */
+export async function fetchBookRecommendations(course, notebookId = null) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/books/recommend`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        course: course.trim(),
+        notebook_id: notebookId || null
+      })
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      return {
+        status: data.status,
+        course: data.course,
+        data: data.data || [],
+        message: data.message,
+        source: data.source,
+        supportedPrograms: data.supported_programs
+      };
+    } else {
+      const err = await res.json().catch(() => ({}));
+      return {
+        status: 'error',
+        message: err.detail || `Server returned error status ${res.status}`
+      };
+    }
+  } catch (err) {
+    console.error("Failed to fetch book recommendations:", err);
+    return {
+      status: 'error',
+      message: `Failed to connect to recommendation server: ${err.message}`
+    };
+  }
+}
+
+/**
+ * Fetches cached book recommendations associated with a specific notebook.
+ * @param {string} notebookId
+ */
+export async function fetchNotebookBookRecommendations(notebookId) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/books/notebook/${notebookId}`);
+    if (res.ok) {
+      return await res.json();
+    }
+    return { status: 'none', data: null };
+  } catch (err) {
+    console.warn(`Could not load saved book recommendations for notebook ${notebookId}:`, err);
+    return { status: 'none', data: null };
+  }
+}
+
+
+

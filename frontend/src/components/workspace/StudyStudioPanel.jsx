@@ -1,25 +1,41 @@
 import React, { useState } from 'react';
-import { 
-  FileText, 
-  HelpCircle, 
-  Layers, 
-  BookOpen, 
-  Headphones, 
+import {
+  FileText,
+  HelpCircle,
+  Layers,
+  BookOpen,
+  Headphones,
   Maximize2,
-  Minimize2
+  Minimize2,
+  BookMarked
 } from 'lucide-react';
 import SummaryView from './SummaryView';
 import QuizView from './QuizView';
 import FlashcardView from './FlashcardView';
 import StudyGuideView from './StudyGuideView';
 import AudioOverviewView from './AudioOverviewView';
+import BookRecommenderView from '../tools/BookRecommenderView';
 
-export default function StudyStudioPanel({ 
-  notebook, 
-  activeDocument, 
+const resolveCourseForNotebook = (nb, doc) => {
+  const tag = (nb?.programTag || '').toUpperCase();
+  const knownPrograms = ['CSDA', 'AICS', 'BBA', 'MBA', 'MTECH', 'PHD'];
+  const match = knownPrograms.find(p => tag.includes(p));
+  if (match) return match;
+
+  const docText = `${doc?.filename || ''} ${doc?.title || ''} ${nb?.title || ''}`.toUpperCase();
+  if (docText.includes('AICS') || docText.includes('AI') || docText.includes('CYBER')) return 'AICS';
+  if (docText.includes('CSDA') || docText.includes('DATA')) return 'CSDA';
+  if (docText.includes('BBA')) return 'BBA';
+  if (docText.includes('MBA')) return 'MBA';
+  return 'CSDA';
+};
+
+export default function StudyStudioPanel({
+  notebook,
+  activeDocument,
   onCitationClick,
   onUpdateStudyTool,
-  initialTab = 'summary' 
+  initialTab = 'summary'
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -34,6 +50,7 @@ export default function StudyStudioPanel({
     if (!activeDocument?.isInstitutional) {
       if (item.documentId && currentDocId) return item.documentId === currentDocId;
       if (item.documentTitle && currentDocTitle) return item.documentTitle.toLowerCase() === currentDocTitle.toLowerCase();
+      if (item === notebook?.audioOverview && item?.script) return true;
       return false;
     }
     // For official institutional documents
@@ -49,11 +66,12 @@ export default function StudyStudioPanel({
   const activeAudio = isDocMatch(notebook?.audioOverview) ? notebook.audioOverview : null;
 
   const tabs = [
-    { id: 'summary', label: 'Summary', icon: FileText, count: activeSummary ? '1' : null },
-    { id: 'quiz', label: 'Quiz', icon: HelpCircle, count: activeQuizzes?.length },
-    { id: 'flashcards', label: 'Flashcards', icon: Layers, count: activeFlashcards?.length },
-    { id: 'guide', label: 'Study Guide', icon: BookOpen, count: activeStudyGuide?.units?.length ? `${activeStudyGuide.units.length} Units` : null },
-    { id: 'audio', label: 'Audio Overview', icon: Headphones, badge: activeAudio ? 'Neural' : null }
+    { id: 'summary', label: 'Summary', title: 'Executive Summary & Key Concepts', icon: FileText, count: activeSummary ? '1' : null },
+    { id: 'quiz', label: 'Quiz', title: 'Interactive Practice Quizzes', icon: HelpCircle, count: activeQuizzes?.length },
+    { id: 'flashcards', label: 'Cards', title: 'Active Recall Flashcards', icon: Layers, count: activeFlashcards?.length },
+    { id: 'guide', label: 'Guide', title: 'Syllabus-Aligned Study Guide', icon: BookOpen, count: activeStudyGuide?.units?.length ? `${activeStudyGuide.units.length}U` : null },
+    { id: 'audio', label: 'Audio', title: 'Spoken Podcast Audio Overview', icon: Headphones, hasAudio: Boolean(activeAudio) },
+    { id: 'books', label: 'Books', title: 'Curriculum Textbook Recommendations', icon: BookMarked }
   ];
 
   return (
@@ -70,21 +88,22 @@ export default function StudyStudioPanel({
                 onClick={() => setActiveTab(tab.id)}
                 className={`studio-tab-btn ${isActive ? 'active' : ''}`}
                 aria-selected={isActive}
+                title={tab.title}
               >
-                <Icon size={15} />
+                <Icon size={14} />
                 <span>{tab.label}</span>
                 {tab.count !== null && tab.count !== undefined && (
                   <span className="tab-count-badge font-mono">{tab.count}</span>
                 )}
-                {tab.badge && (
-                  <span className="tab-pill-badge">{tab.badge}</span>
+                {tab.hasAudio && (
+                  <span className="tab-audio-dot" title="Spoken overview ready" />
                 )}
               </button>
             );
           })}
         </div>
 
-        <button 
+        <button
           className="studio-expand-btn hide-on-mobile"
           onClick={() => setIsExpanded(!isExpanded)}
           title={isExpanded ? 'Restore split layout' : 'Expand studio panel'}
@@ -96,9 +115,9 @@ export default function StudyStudioPanel({
       {/* Tab Content Body */}
       <div className="studio-content-viewport">
         {activeTab === 'summary' && (
-          <SummaryView 
-            summary={activeSummary} 
-            documentTitle={currentDocTitle} 
+          <SummaryView
+            summary={activeSummary}
+            documentTitle={currentDocTitle}
             notebookId={notebook?.id}
             documentId={currentDocId}
             onSaveSummary={(summaryData) => onUpdateStudyTool?.(notebook?.id, 'summary', { ...summaryData, documentId: currentDocId, documentTitle: currentDocTitle })}
@@ -106,9 +125,9 @@ export default function StudyStudioPanel({
         )}
 
         {activeTab === 'quiz' && (
-          <QuizView 
-            quizzes={activeQuizzes} 
-            onCitationClick={onCitationClick} 
+          <QuizView
+            quizzes={activeQuizzes}
+            onCitationClick={onCitationClick}
             notebookId={notebook?.id}
             documentId={currentDocId}
             documentTitle={currentDocTitle}
@@ -117,9 +136,9 @@ export default function StudyStudioPanel({
         )}
 
         {activeTab === 'flashcards' && (
-          <FlashcardView 
-            flashcards={activeFlashcards} 
-            onCitationClick={onCitationClick} 
+          <FlashcardView
+            flashcards={activeFlashcards}
+            onCitationClick={onCitationClick}
             notebookId={notebook?.id}
             documentId={currentDocId}
             documentTitle={currentDocTitle}
@@ -128,9 +147,9 @@ export default function StudyStudioPanel({
         )}
 
         {activeTab === 'guide' && (
-          <StudyGuideView 
-            studyGuide={activeStudyGuide} 
-            notebookTitle={notebook?.title} 
+          <StudyGuideView
+            studyGuide={activeStudyGuide}
+            notebookTitle={notebook?.title}
             notebookId={notebook?.id}
             documentId={currentDocId}
             documentTitle={currentDocTitle}
@@ -139,9 +158,27 @@ export default function StudyStudioPanel({
         )}
 
         {activeTab === 'audio' && (
-          <AudioOverviewView 
-            audioOverview={activeAudio} 
-            notebookTitle={notebook?.title} 
+          <AudioOverviewView
+            audioOverview={activeAudio}
+            notebookTitle={notebook?.title}
+            documentTitle={currentDocTitle}
+            summary={activeSummary}
+            activeDocument={activeDocument}
+            isInstitutional={Boolean(activeDocument?.isInstitutional)}
+            notebookId={notebook?.id}
+            documentId={currentDocId}
+            onSaveAudioOverview={(audioData) => onUpdateStudyTool?.(notebook?.id, 'audioOverview', { ...audioData, documentId: currentDocId, documentTitle: currentDocTitle })}
+            onSaveSummary={(summaryData) => onUpdateStudyTool?.(notebook?.id, 'summary', { ...summaryData, documentId: currentDocId, documentTitle: currentDocTitle })}
+          />
+        )}
+
+        {activeTab === 'books' && (
+          <BookRecommenderView
+            initialCourse={resolveCourseForNotebook(notebook, activeDocument)}
+            notebookId={notebook?.id}
+            notebookTitle={notebook?.title}
+            onSaveToNotebook={(bookData) => onUpdateStudyTool?.(notebook?.id, 'bookRecommendations', bookData)}
+            embedded={true}
           />
         )}
       </div>

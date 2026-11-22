@@ -12,7 +12,7 @@
  *   5. Scanned PDF Warning: Displays an informative notice if the document has low character density.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   FileText, 
   ChevronLeft, 
@@ -45,18 +45,17 @@ export default function DocumentPanel({
   const [readerMode, setReaderMode] = useState('formatted'); // 'formatted' | 'raw'
   const [pageInput, setPageInput] = useState('1');
 
+  const prevHighlightRef = useRef(null);
+
   // If a citation is clicked from chat, jump to that page
   useEffect(() => {
-    if (highlightedPage) {
+    if (highlightedPage && highlightedPage !== prevHighlightRef.current) {
+      prevHighlightRef.current = highlightedPage;
       const pageToJump = Math.min(Math.max(1, highlightedPage), document?.pages?.length || 1);
       setCurrentPage(pageToJump);
       setPageInput(String(pageToJump));
     }
-  }, [highlightedPage, document?.id, document?.pages?.length]);
-
-  useEffect(() => {
-    setPageInput(String(currentPage));
-  }, [currentPage]);
+  }, [highlightedPage, document?.pages?.length]);
 
   const totalPages = document?.pages?.length || 1;
   const activePageData = document?.pages?.[currentPage - 1] || {
@@ -90,13 +89,17 @@ export default function DocumentPanel({
 
   const handlePrevPage = () => {
     if (currentPage > 1) {
-      setCurrentPage(currentPage - 1);
+      const p = currentPage - 1;
+      setCurrentPage(p);
+      setPageInput(String(p));
     }
   };
 
   const handleNextPage = () => {
     if (currentPage < totalPages) {
-      setCurrentPage(currentPage + 1);
+      const p = currentPage + 1;
+      setCurrentPage(p);
+      setPageInput(String(p));
     }
   };
 
@@ -350,11 +353,11 @@ export default function DocumentPanel({
             <div className="sheet-watermark">
               {document.isInstitutional ? (
                 <span className="badge badge-official">
-                  <ShieldCheck size={11} /> Verified Official CET Record
+                  <ShieldCheck size={11} /> Verified CET Record
                 </span>
               ) : (
                 <span className="badge badge-sample">
-                  Verified Academic Study Material
+                  Verified Academic
                 </span>
               )}
             </div>

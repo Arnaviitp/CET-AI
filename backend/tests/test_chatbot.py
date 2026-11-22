@@ -139,8 +139,8 @@ class TestInvalidRequests:
 # ============================================================================
 class TestAPIFailures:
     @patch("backend.services.llm_service.llm_service._gemini_client")
-    def test_gemini_failure_switches_to_openrouter(self, mock_gemini):
-        """Simulates Gemini API failure and verifies seamless failover to secondary provider (OpenRouter)."""
+    def test_gemini_failure_switches_to_groq_or_openrouter(self, mock_gemini):
+        """Simulates Gemini API failure and verifies seamless failover to secondary provider (Groq or OpenRouter)."""
         mock_model = MagicMock()
         mock_model.generate_content.side_effect = RuntimeError("Simulated Gemini API 503 Service Unavailable")
         
@@ -150,9 +150,25 @@ class TestAPIFailures:
             
             assert response.status_code == 200
             data = response.json()
-            # Failover to secondary OpenRouter provider
-            assert "openrouter" in data["engine"] or "grounded" in data["engine"]
+            # Failover to secondary Groq/OpenRouter provider or grounded
+            assert "groq" in data["engine"] or "openrouter" in data["engine"] or "grounded" in data["engine"]
             assert len(data["citations"]) > 0
+
+    @patch("backend.services.llm_service.llm_service._gemini_client")
+    def test_gemini_failure_switches_to_groq(self, mock_gemini):
+        """Simulates Gemini API failure and verifies fallback to Groq."""
+        mock_model = MagicMock()
+        mock_model.generate_content.side_effect = RuntimeError("Simulated Gemini API 503 Service Unavailable")
+        
+        with patch.object(llm_service, "_gemini_client", mock_model), \
+             patch.object(llm_service, "_call_groq", return_value="Mocked response from Groq fallback"):
+            payload = {"query": "Tell me about the BS in Artificial Intelligence and Cyber Security program."}
+            response = client.post("/api/chat", json=payload)
+            
+            assert response.status_code == 200
+            data = response.json()
+            assert "groq" in data["engine"]
+            assert "Mocked response from Groq fallback" in data["response"]
 
     @patch("backend.services.llm_service.llm_service._gemini_client")
     def test_llm_api_failure_does_not_crash(self, mock_gemini):
@@ -160,8 +176,9 @@ class TestAPIFailures:
         mock_model = MagicMock()
         mock_model.generate_content.side_effect = RuntimeError("Simulated Gemini API 503 Service Unavailable")
         
-        # Patch both Gemini client and OpenRouter API key so all remote LLMs fail
+        # Patch Gemini client, Groq key, and OpenRouter key so all remote LLMs fail
         with patch.object(llm_service, "_gemini_client", mock_model), \
+             patch.object(settings, "GROQ_API_KEY", ""), \
              patch.object(settings, "OPENROUTER_API_KEY", ""):
             payload = {"query": "Tell me about the BS in Artificial Intelligence and Cyber Security program."}
             response = client.post("/api/chat", json=payload)
@@ -176,6 +193,7 @@ class TestAPIFailures:
     def test_llm_unconfigured_operates_cleanly(self):
         """Verifies that when no LLM keys are configured, system still generates grounded answers."""
         with patch.object(llm_service, "_gemini_client", None), \
+             patch.object(settings, "GROQ_API_KEY", ""), \
              patch.object(settings, "OPENROUTER_API_KEY", ""):
             payload = {"query": "What are the programs offered at CET?"}
             response = client.post("/api/chat", json=payload)

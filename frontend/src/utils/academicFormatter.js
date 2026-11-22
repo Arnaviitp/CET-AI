@@ -147,7 +147,7 @@ export function parseAcademicBlocks(text) {
 
     // Check 6: Features & Key Concept Pills (Generalized subject-neutral heuristics + C-programming support)
     const featureHeaderMatch = line.match(/^(?:Key\s+)?(?:Features|Characteristics|Properties|Pillars|Attributes|Aspects)(?:\s+of\s+[A-Za-z0-9_\s-]{1,40}?)?(?:\s*[:-]\s*|\s{2,}|\t)/i);
-    const hasLegacyCFeatures = line.includes('Portability') || line.includes('Platform dependent') || line.includes('Features of C') || line.includes('Case sensitive');
+    const hasLegacyCFeatures = /^Features\s+of\s+C/i.test(line);
     
     if (featureHeaderMatch || hasLegacyCFeatures) {
       let gridTitle = 'Key Architectural Features';

@@ -23,11 +23,17 @@ export const isTestNotebook = (nb) => {
     id.startsWith('test-') ||
     id.startsWith('other-nb-') ||
     id.startsWith('nb-empty-') ||
+    id.startsWith('nb-test-') ||
     title.startsWith('test ') ||
+    title === 'test' ||
+    title.includes('test dsa') ||
     title === 'empty notebook' ||
     title.startsWith('notebook test-') ||
     title.startsWith('notebook other-') ||
-    title === 'other isolated notebook'
+    title === 'other isolated notebook' ||
+    title.includes('streaming test') ||
+    title.includes('anki test') ||
+    (title === 'computer science notebook' && id.startsWith('nb-') && (!nb.documentCount || nb.documentCount === 0))
   );
 };
 
@@ -66,8 +72,11 @@ export const StorageService = {
       const stored = localStorage.getItem(STORAGE_KEY_DOCS);
       if (stored) {
         const customDocs = JSON.parse(stored);
-        // Combine preloaded and custom
-        return [...PRELOADED_DOCUMENTS, ...customDocs];
+        if (Array.isArray(customDocs)) {
+          const preloadedIds = new Set(PRELOADED_DOCUMENTS.map(d => d.id));
+          const uniqueCustom = customDocs.filter(d => d && d.id && !preloadedIds.has(d.id));
+          return [...PRELOADED_DOCUMENTS, ...uniqueCustom];
+        }
       }
     } catch (e) {
       console.warn("Storage access failed for docs:", e);
@@ -76,12 +85,15 @@ export const StorageService = {
   },
 
   saveCustomDocument: (newDoc) => {
+    if (!newDoc || !newDoc.id) return PRELOADED_DOCUMENTS;
     try {
       const stored = localStorage.getItem(STORAGE_KEY_DOCS);
       const customDocs = stored ? JSON.parse(stored) : [];
-      customDocs.unshift(newDoc);
-      localStorage.setItem(STORAGE_KEY_DOCS, JSON.stringify(customDocs));
-      return [...PRELOADED_DOCUMENTS, ...customDocs];
+      const filtered = Array.isArray(customDocs) ? customDocs.filter(d => d && d.id !== newDoc.id) : [];
+      filtered.unshift(newDoc);
+      localStorage.setItem(STORAGE_KEY_DOCS, JSON.stringify(filtered));
+      const preloadedFiltered = PRELOADED_DOCUMENTS.filter(d => d.id !== newDoc.id);
+      return [...preloadedFiltered, ...filtered];
     } catch (e) {
       console.warn("Failed to save custom doc:", e);
       return PRELOADED_DOCUMENTS;
@@ -90,7 +102,11 @@ export const StorageService = {
 
   getActiveNotebookId: () => {
     try {
-      return localStorage.getItem(STORAGE_KEY_ACTIVE_NB) || "nb-aics-dsa";
+      const stored = localStorage.getItem(STORAGE_KEY_ACTIVE_NB);
+      if (stored && !isTestNotebook({ id: stored })) {
+        return stored;
+      }
+      return "nb-aics-dsa";
     } catch {
       return "nb-aics-dsa";
     }

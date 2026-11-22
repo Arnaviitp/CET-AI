@@ -10,9 +10,11 @@ import {
   Sparkles,
   FileText,
   RefreshCw,
-  Loader2
+  Loader2,
+  Download,
+  Check
 } from 'lucide-react';
-import { generateRevisionFlashcards } from '../../services/api';
+import { generateRevisionFlashcards, exportFlashcardsToAnki } from '../../services/api';
 
 export default function FlashcardView({ 
   flashcards = [], 
@@ -28,16 +30,36 @@ export default function FlashcardView({
   const [masteredMap, setMasteredMap] = useState({});
   const [selectedNumCards, setSelectedNumCards] = useState(8);
   const [isLoading, setIsLoading] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportSuccess, setExportSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
   // Sync external flashcards when prop changes
+  const prevFlashcardsRef = useRef(flashcards);
   useEffect(() => {
-    if (flashcards && flashcards.length > 0) {
+    if (flashcards && flashcards !== prevFlashcardsRef.current && flashcards.length > 0) {
+      prevFlashcardsRef.current = flashcards;
       setDeck(flashcards);
       setCurrentIndex(0);
       setIsFlipped(false);
     }
   }, [flashcards]);
+
+  const handleExportAnki = async () => {
+    if (!deck || deck.length === 0 || !notebookId) return;
+    setIsExporting(true);
+    setErrorMsg(null);
+    try {
+      const cleanDocTitle = documentTitle ? `IITP CET AI :: ${documentTitle}` : 'IITP CET AI Flashcard Deck';
+      await exportFlashcardsToAnki(notebookId, deck, documentId, cleanDocTitle);
+      setExportSuccess(true);
+      setTimeout(() => setExportSuccess(false), 3000);
+    } catch (err) {
+      setErrorMsg(err.message || "Failed to export flashcards to Anki package.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const handleGenerate = async (numToGenerate = selectedNumCards) => {
     if (!notebookId) return;
@@ -134,7 +156,26 @@ export default function FlashcardView({
           </div>
         </div>
 
-        <div className="toolbar-right" style={{ display: 'flex', gap: '8px' }}>
+        <div className="toolbar-right" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          {deck && deck.length > 0 && (
+            <button 
+              className={`btn ${exportSuccess ? 'btn-secondary text-success' : 'btn-secondary'} btn-sm`}
+              onClick={handleExportAnki}
+              disabled={isExporting || isLoading}
+              title="Download flashcards as Anki (.apkg) spaced repetition deck"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              {isExporting ? (
+                <Loader2 size={14} className="animate-spin text-gold" />
+              ) : exportSuccess ? (
+                <Check size={14} className="text-success" />
+              ) : (
+                <Download size={14} />
+              )}
+              <span>{isExporting ? 'Packaging .apkg...' : exportSuccess ? 'Downloaded!' : 'Export to Anki'}</span>
+            </button>
+          )}
+
           <button 
             className="btn btn-gold btn-sm" 
             onClick={() => handleGenerate(selectedNumCards)}

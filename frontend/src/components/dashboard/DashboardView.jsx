@@ -252,7 +252,7 @@ export default function DashboardView({
 
                   <div className="notebook-material-badge">
                     <FileText size={14} className="text-navy" />
-                    <span className="font-mono text-xs">{nb.documentTitle}</span>
+                    <span className="font-mono text-xs">{nb.documentTitle || (nb.documentCount > 0 ? `${nb.documentCount} Document(s)` : 'No PDF attached')}</span>
                   </div>
 
                   <div className="notebook-stats-row">

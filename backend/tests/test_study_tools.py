@@ -11,7 +11,8 @@ from backend.database import (
     insert_document_pages,
     insert_document_chunks,
     get_study_artifacts,
-    get_latest_study_artifact
+    get_latest_study_artifact,
+    delete_notebook_db
 )
 from backend.services.study_tools_service import study_tools_service, extract_and_parse_json
 
@@ -163,7 +164,8 @@ def setup_test_notebook():
         }
     ])
     
-    return nb_id, doc_id
+    yield nb_id, doc_id
+    delete_notebook_db(nb_id)
 
 
 class TestSummaryGeneration:
@@ -289,32 +291,34 @@ class TestInsufficientContentAndEdgeCases:
         """Tests that an empty or image-only scanned document with < 80 chars returns HTTP 400."""
         empty_nb = f"nb-empty-{uuid.uuid4().hex[:6]}"
         empty_doc = f"doc-empty-{uuid.uuid4().hex[:6]}"
-        
-        create_or_update_notebook(empty_nb, title="Empty Notebook")
-        insert_document(
-            doc_id=empty_doc,
-            notebook_id=empty_nb,
-            title="Empty Scan",
-            filename="empty_scan.pdf",
-            file_path="uploads/empty.pdf",
-            page_count=1,
-            char_count=20,
-            is_scanned=True
-        )
-        insert_document_pages([{
-            "id": f"p1-{empty_doc}",
-            "document_id": empty_doc,
-            "page_number": 1,
-            "title": "Page 1",
-            "content": "Minimal text."
-        }])
+        try:
+            create_or_update_notebook(empty_nb, title="Empty Notebook")
+            insert_document(
+                doc_id=empty_doc,
+                notebook_id=empty_nb,
+                title="Empty Scan",
+                filename="empty_scan.pdf",
+                file_path="uploads/empty.pdf",
+                page_count=1,
+                char_count=20,
+                is_scanned=True
+            )
+            insert_document_pages([{
+                "id": f"p1-{empty_doc}",
+                "document_id": empty_doc,
+                "page_number": 1,
+                "title": "Page 1",
+                "content": "Minimal text."
+            }])
 
-        res = client.post(
-            f"/api/notebooks/{empty_nb}/study/summary",
-            json={"document_id": empty_doc}
-        )
-        assert res.status_code == 400
-        assert "insufficient readable text" in res.json()["detail"].lower()
+            res = client.post(
+                f"/api/notebooks/{empty_nb}/study/summary",
+                json={"document_id": empty_doc}
+            )
+            assert res.status_code == 400
+            assert "insufficient readable text" in res.json()["detail"].lower()
+        finally:
+            delete_notebook_db(empty_nb)
 
     def test_json_parser_markdown_fences_and_trailing_commas(self):
         """Tests extract_and_parse_json handles markdown code ticks and trailing commas."""
@@ -353,26 +357,29 @@ class TestNotebookIsolationAndPersistence:
         """Verifies that generated study materials are saved in SQLite and isolated by notebook."""
         nb_id, doc_id = setup_test_notebook
         other_nb = f"other-nb-{uuid.uuid4().hex[:6]}"
-        create_or_update_notebook(other_nb, title="Other Isolated Notebook")
+        try:
+            create_or_update_notebook(other_nb, title="Other Isolated Notebook")
 
-        # Generate summary in nb_id
-        client.post(f"/api/notebooks/{nb_id}/study/summary", json={"document_id": doc_id})
+            # Generate summary in nb_id
+            client.post(f"/api/notebooks/{nb_id}/study/summary", json={"document_id": doc_id})
 
-        # Check artifacts for nb_id
-        res_artifacts = client.post(f"/api/notebooks/{nb_id}/artifacts", json={
-            "document_id": doc_id,
-            "artifact_type": "summary",
-            "content": {"test": "manual-save"}
-        })
-        assert res_artifacts.status_code == 200
+            # Check artifacts for nb_id
+            res_artifacts = client.post(f"/api/notebooks/{nb_id}/artifacts", json={
+                "document_id": doc_id,
+                "artifact_type": "summary",
+                "content": {"test": "manual-save"}
+            })
+            assert res_artifacts.status_code == 200
 
-        # Retrieve artifacts list
-        get_res = client.get(f"/api/notebooks/{nb_id}/artifacts")
-        assert get_res.status_code == 200
-        artifacts = get_res.json()
-        assert len(artifacts) >= 1
+            # Retrieve artifacts list
+            get_res = client.get(f"/api/notebooks/{nb_id}/artifacts")
+            assert get_res.status_code == 200
+            artifacts = get_res.json()
+            assert len(artifacts) >= 1
 
-        # Check other_nb does NOT see artifacts from nb_id
-        other_res = client.get(f"/api/notebooks/{other_nb}/artifacts")
-        assert other_res.status_code == 200
-        assert len(other_res.json()) == 0
+            # Check other_nb does NOT see artifacts from nb_id
+            other_res = client.get(f"/api/notebooks/{other_nb}/artifacts")
+            assert other_res.status_code == 200
+            assert len(other_res.json()) == 0
+        finally:
+            delete_notebook_db(other_nb)

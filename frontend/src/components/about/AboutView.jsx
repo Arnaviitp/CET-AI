@@ -78,9 +78,9 @@ export default function AboutView() {
               <span className="badge badge-gold">IIT Patna Capstone Project</span>
               <span className="badge badge-navy">Centre for Educational Technology</span>
             </div>
-            <h1 className="about-title">CET AI — Academic Learning & Research Assistant</h1>
+            <h1 className="about-title">CET AI — Academic Learning & Study Assistant</h1>
             <p className="about-subtitle">
-              A standalone, verifiable academic study companion and research assistant, designed specifically for students, faculty, and prospective applicants of IIT Patna CET.
+              A standalone, verifiable academic study companion and study assistant, designed specifically for students, faculty, and prospective applicants of IIT Patna CET.
             </p>
           </div>
         </div>

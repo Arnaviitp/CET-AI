@@ -239,3 +239,39 @@ class SaveStudyArtifactRequest(BaseModel):
     artifact_type: str
     content: Any
 
+class AnkiExportRequest(BaseModel):
+    document_id: Optional[str] = None
+    flashcards: Optional[List[Dict[str, Any]]] = None
+    deck_name: Optional[str] = None
+
+# Course Book Recommendations Schemas
+class BookRecommendationItem(BaseModel):
+    title: str = Field(..., description="Book title")
+    author: str = Field(..., description="Author(s) of the textbook")
+    justification_for_course: str = Field(..., description="Academic justification linking to curriculum")
+    difficulty_level: str = Field(..., description="Beginner, Intermediate, or Advanced")
+
+class BookRecommendationRequest(BaseModel):
+    course: str = Field(..., min_length=1, max_length=150, description="Course name, alias, or acronym (e.g. CSDA, AICS, BBA, MBA)")
+    notebook_id: Optional[str] = Field(None, description="Optional notebook ID to attach/cache the recommendations")
+
+class BookRecommendationResponse(BaseModel):
+    status: str = Field(..., description="'success' or 'error'")
+    course: Optional[str] = Field(None, description="Resolved official CET IIT Patna program name")
+    data: List[BookRecommendationItem] = Field(default_factory=list, description="Array of recommended textbooks")
+    message: Optional[str] = Field(None, description="Informational or error message")
+    source: Optional[str] = Field("gemini", description="Generation source: 'gemini-2.5-flash', 'curated-cet-curriculum', or 'cache'")
+    supported_programs: Optional[List[str]] = Field(None, description="List of supported programs if validation fails")
+
+class CourseInfoItem(BaseModel):
+    name: str
+    acronym: str
+    level: str
+    is_active: bool = True
+
+class SupportedCoursesResponse(BaseModel):
+    total: int
+    courses: List[CourseInfoItem]
+
+
+

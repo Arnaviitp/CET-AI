@@ -56,7 +56,7 @@ export default function WorkspaceView({
       }
     }
     // If on mobile/tablet, switch to document view so student sees highlighted page
-    if (window.innerWidth < 1024) {
+    if (window.innerWidth < 860) {
       setMobileActivePanel('doc');
     }
   };

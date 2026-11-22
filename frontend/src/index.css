@@ -7,19 +7,21 @@
   /* Brand Identity: Official IIT Patna Navy & Gold */
   --iitp-navy-950: #000c1c;
   --iitp-navy-900: #001733;
-  --iitp-navy-800: #002147; /* Primary Brand */
+  --iitp-navy-800: #002147;
+  /* Primary Brand */
   --iitp-navy-700: #003366;
   --iitp-navy-600: #0a4687;
   --iitp-navy-500: #1a5ca6;
   --iitp-navy-100: #e8f1fc;
-  --iitp-navy-50:  #f0f6ff;
+  --iitp-navy-50: #f0f6ff;
 
   --iitp-gold-600: #a8851c;
-  --iitp-gold-500: #d4af37; /* Primary Gold Accent */
+  --iitp-gold-500: #d4af37;
+  /* Primary Gold Accent */
   --iitp-gold-400: #e5c358;
   --iitp-gold-300: #f4d87e;
   --iitp-gold-100: #fff9e6;
-  --iitp-gold-50:  #fffdf7;
+  --iitp-gold-50: #fffdf7;
 
   /* Neutrals & Surfaces */
   --bg-canvas: #f8fafc;
@@ -85,7 +87,9 @@
 }
 
 /* Base Reset & Box Sizing */
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -117,7 +121,12 @@ body {
 }
 
 /* Headings */
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   font-family: var(--font-heading);
   color: var(--iitp-navy-900);
   font-weight: 700;
@@ -217,6 +226,13 @@ button {
   color: var(--iitp-navy-900);
 }
 
+.btn-xs {
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  border-radius: var(--radius-sm);
+  gap: 4px;
+}
+
 .btn-sm {
   padding: 6px 12px;
   font-size: 0.825rem;
@@ -229,7 +245,22 @@ button {
   border-radius: var(--radius-lg);
 }
 
-/* Badges */
+/* Badges, Pills & Chips (Universally protected from vertical wrapping/deformation) */
+.badge,
+.difficulty-badge,
+.verified-course-pill,
+.suggestion-pill-btn,
+.nep-pill,
+.nep-badge,
+.hero-badge-pill,
+.prompt-chip,
+.curated-chip,
+.course-chip-btn,
+[class*="-badge"],
+[class*="-pill"] {
+  white-space: nowrap !important;
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
@@ -240,6 +271,8 @@ button {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  white-space: nowrap !important;
+  max-width: 100%;
 }
 
 .badge-navy {
@@ -329,18 +362,39 @@ button {
 
 /* Animations */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes pulseSlow {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.85; transform: scale(1.02); }
+
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.85;
+    transform: scale(1.02);
+  }
 }
 
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
 }
 
 .animate-fade-in {

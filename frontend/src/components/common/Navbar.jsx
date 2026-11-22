@@ -9,7 +9,8 @@ import {
   Menu, 
   X,
   ExternalLink,
-  GraduationCap
+  GraduationCap,
+  BookMarked
 } from 'lucide-react';
 
 export default function Navbar({ activeRoute, onNavigate, onOpenCreateModal }) {
@@ -20,6 +21,7 @@ export default function Navbar({ activeRoute, onNavigate, onOpenCreateModal }) {
     { id: 'assistant', label: 'AI Study Assistant', icon: Sparkles, badge: 'Grounded' },
     { id: 'dashboard', label: 'My Notebooks', icon: FolderGit2 },
     { id: 'tools', label: 'Study Tools', icon: Layers },
+    { id: 'books', label: 'Curriculum Books', icon: BookMarked, badge: 'AI' },
     { id: 'about', label: 'About the Project', icon: Info },
   ];
 

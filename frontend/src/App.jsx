@@ -12,7 +12,7 @@
  *   5. Global Toast Notifications: Dispatches feedback alerts for uploads, deletions, and errors.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Navbar from './components/common/Navbar';
 import Footer from './components/common/Footer';
 import Toast from './components/common/Toast';
@@ -21,6 +21,7 @@ import DashboardView from './components/dashboard/DashboardView';
 import WorkspaceView from './components/workspace/WorkspaceView';
 import InstitutionalAssistantView from './components/assistant/InstitutionalAssistantView';
 import StudyToolsHubView from './components/tools/StudyToolsHubView';
+import BookRecommenderView from './components/tools/BookRecommenderView';
 import AboutView from './components/about/AboutView';
 import CreateNotebookModal from './components/dashboard/CreateNotebookModal';
 import UploadModal from './components/workspace/UploadModal';
@@ -49,6 +50,7 @@ export default function App() {
       if (path === '/assistant') return { route: 'assistant', notebookId: null };
       if (path === '/notebooks' || path === '/dashboard') return { route: 'dashboard', notebookId: null };
       if (path === '/tools') return { route: 'tools', notebookId: null };
+      if (path === '/books' || path === '/textbooks') return { route: 'books', notebookId: null };
       if (path === '/about') return { route: 'about', notebookId: null };
     } catch {}
     return { route: 'home', notebookId: null };
@@ -214,10 +216,14 @@ export default function App() {
         }
 
         setNotebooks(prevLocal => {
-          const localMap = new Map(prevLocal.map(n => [n.id, n]));
-          const reconciled = [...prevLocal];
+          const cleanedLocal = prevLocal.filter(n => !isTestNotebook(n));
+          const localMap = new Map(cleanedLocal.map(n => [n.id, n]));
+          const reconciled = [...cleanedLocal];
 
           for (const bNb of backendNotebooks) {
+            if (isTestNotebook(bNb)) {
+              continue;
+            }
             if (localMap.has(bNb.id)) {
               const existing = localMap.get(bNb.id);
               const idx = reconciled.findIndex(n => n.id === bNb.id);
@@ -267,8 +273,24 @@ export default function App() {
     };
   }, []);
 
+  // Listen for browser Back and Forward navigation (popstate)
   useEffect(() => {
-    if (activeNotebookId) {
+    const handlePopState = () => {
+      const routeInfo = getInitialRouteState();
+      setActiveRoute(routeInfo.route);
+      if (routeInfo.notebookId) {
+        setActiveNotebookId(routeInfo.notebookId);
+        StorageService.setActiveNotebookId(routeInfo.notebookId);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const prevSyncedNbRef = useRef(null);
+  useEffect(() => {
+    if (activeNotebookId && activeNotebookId !== prevSyncedNbRef.current) {
+      prevSyncedNbRef.current = activeNotebookId;
       syncBackendDocuments(activeNotebookId);
     }
   }, [activeNotebookId]);
@@ -509,7 +531,8 @@ export default function App() {
       summary: 'Document Summary',
       quizzes: 'Diagnostic Quiz',
       flashcards: 'Revision Flashcards',
-      studyGuide: 'Study Guide'
+      studyGuide: 'Study Guide',
+      bookRecommendations: 'Curriculum Textbooks'
     };
     addToast('success', 'Study Tool Saved!', `${toolLabels[toolType] || toolType} has been saved to your notebook.`);
   };
@@ -580,13 +603,24 @@ export default function App() {
           />
         )}
 
+        {activeRoute === 'books' && (
+          <div className="container py-8 animate-fade-in">
+            <BookRecommenderView
+              initialCourse={currentNotebook?.programTag || 'CSDA'}
+              notebookId={activeNotebookId}
+              notebookTitle={currentNotebook?.title}
+              onSaveToNotebook={(bookData) => handleUpdateNotebookStudyTool(activeNotebookId, 'bookRecommendations', bookData)}
+            />
+          </div>
+        )}
+
         {activeRoute === 'about' && (
           <AboutView />
         )}
       </main>
 
-      {/* Universal Footer */}
-      <Footer onNavigate={handleNavigate} />
+      {/* Universal Footer (hidden in dedicated full-height 3-panel study workspace) */}
+      {activeRoute !== 'workspace' && <Footer onNavigate={handleNavigate} />}
 
       {/* Modals & Overlays */}
       <CreateNotebookModal

@@ -22,6 +22,12 @@ async def health_check() -> HealthResponse:
     if llm_service._gemini_client:
         llm_provider = "Google Gemini"
         llm_status = f"Online ({settings.GEMINI_MODEL})"
+    elif settings.GROQ_API_KEY:
+        llm_provider = "Groq"
+        llm_status = f"Online ({settings.GROQ_MODEL})"
+    elif settings.OPENROUTER_API_KEY:
+        llm_provider = "OpenRouter"
+        llm_status = f"Online ({settings.OPENROUTER_MODEL})"
     elif settings.GEMINI_API_KEY:
         llm_provider = "Google Gemini"
         llm_status = "Configuration Error / Fallback Active"

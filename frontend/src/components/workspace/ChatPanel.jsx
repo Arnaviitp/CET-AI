@@ -21,9 +21,13 @@ import {
   Bot, 
   User, 
   ShieldCheck,
-  FileText
+  FileText,
+  Square
 } from 'lucide-react';
-import { sendNotebookChatMessage } from '../../services/api';
+import { sendNotebookChatMessage, streamNotebookChatMessage } from '../../services/api';
+
+const createMsgId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+const getFormattedTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 export default function ChatPanel({ 
   notebook, 
@@ -35,9 +39,31 @@ export default function ChatPanel({
 }) {
   const [inputText, setInputText] = useState(initialQuery || '');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [streamingMessage, setStreamingMessage] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [speakingId, setSpeakingId] = useState(null);
   const messagesEndRef = useRef(null);
+  const abortControllerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, []);
+
+  const handleStop = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    if (streamingMessage && streamingMessage.text) {
+      onAddMessage(streamingMessage);
+    }
+    setStreamingMessage(null);
+    setIsGenerating(false);
+  };
 
   const docName = activeDocument?.filename || activeDocument?.title || 'this document';
   const samplePrompts = activeDocument?.isInstitutional ? [
@@ -59,11 +85,13 @@ export default function ChatPanel({
 
   useEffect(() => {
     scrollToBottom();
-  }, [notebook?.chatHistory, isGenerating]);
+  }, [notebook?.chatHistory, streamingMessage?.text, isGenerating]);
 
   // Handle external query pre-fill
+  const prevInitialQueryRef = useRef(initialQuery);
   useEffect(() => {
-    if (initialQuery) {
+    if (initialQuery && initialQuery !== prevInitialQueryRef.current) {
+      prevInitialQueryRef.current = initialQuery;
       setInputText(initialQuery);
     }
   }, [initialQuery]);
@@ -138,69 +166,136 @@ export default function ChatPanel({
     if (!query || isGenerating) return;
 
     const userMsg = {
-      id: `msg-user-${Date.now()}`,
+      id: createMsgId('msg-user'),
       sender: 'user',
       text: query,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      timestamp: getFormattedTime()
     };
 
     onAddMessage(userMsg);
     setInputText('');
     setIsGenerating(true);
 
+    const asstMsgId = createMsgId('msg-asst');
+    let accumulatedText = '';
+    let accumulatedCitations = [];
+    let accumulatedEngine = 'gemini-3.5-flash-lite';
+    let isVerified = true;
+
+    setStreamingMessage({
+      id: asstMsgId,
+      sender: 'assistant',
+      text: '',
+      citations: [],
+      verified: true,
+      engine: 'streaming',
+      isStreaming: true,
+      timestamp: getFormattedTime()
+    });
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    const notebookId = notebook?.id || 'nb-aics-dsa';
+    const docId = activeDocument?.id || null;
+    const history = (notebook?.chatHistory || []).slice(-6);
+
     try {
-      const notebookId = notebook?.id || 'nb-aics-dsa';
-      const docId = activeDocument?.id || null;
-      const history = (notebook?.chatHistory || []).slice(-6);
-      const chatRes = await sendNotebookChatMessage(notebookId, query, null, history, docId);
+      // Feature 1: Real-time SSE streaming for notebook RAG
+      await streamNotebookChatMessage(
+        notebookId,
+        query,
+        null,
+        history,
+        docId,
+        {
+          onToken: (chunk) => {
+            accumulatedText += chunk;
+            setStreamingMessage(prev => prev ? { ...prev, text: accumulatedText } : null);
+          },
+          onSources: (citations) => {
+            accumulatedCitations = (citations || []).map(c => ({
+              docName: c.doc_title,
+              page: c.page || 1,
+              label: c.label || `${c.doc_title}, Page ${c.page || 1}`,
+              snippet: c.snippet
+            }));
+            setStreamingMessage(prev => prev ? { ...prev, citations: accumulatedCitations } : null);
+          },
+          onDone: (doneData) => {
+            accumulatedEngine = doneData?.engine || accumulatedEngine;
+            isVerified = doneData?.verified ?? true;
+          },
+          onError: (errDetail) => {
+            console.warn("Notebook streaming error:", errDetail);
+          }
+        },
+        controller.signal
+      );
 
-      if (chatRes && chatRes.success) {
-        const citations = (chatRes.citations || []).map(c => ({
-          docName: c.doc_title,
-          page: c.page || 1,
-          label: c.label || `${c.doc_title}, Page ${c.page || 1}`,
-          snippet: c.snippet
-        }));
+      const finalAssistantMsg = {
+        id: asstMsgId,
+        sender: 'assistant',
+        text: accumulatedText || "No answer generated from study materials.",
+        citations: accumulatedCitations,
+        verified: isVerified,
+        engine: accumulatedEngine,
+        timestamp: getFormattedTime()
+      };
+      onAddMessage(finalAssistantMsg);
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      console.warn("Notebook streaming failed, falling back to complete response:", err);
+      try {
+        const chatRes = await sendNotebookChatMessage(notebookId, query, null, history, docId);
+        if (chatRes && chatRes.success) {
+          const citations = (chatRes.citations || []).map(c => ({
+            docName: c.doc_title,
+            page: c.page || 1,
+            label: c.label || `${c.doc_title}, Page ${c.page || 1}`,
+            snippet: c.snippet
+          }));
 
-        const assistantMsg = {
-          id: `msg-asst-${Date.now()}`,
-          sender: 'assistant',
-          text: chatRes.text,
-          citations: citations,
-          verified: chatRes.verified,
-          engine: chatRes.engine,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        };
-        onAddMessage(assistantMsg);
-      } else {
-        // Graceful fallback
+          const assistantMsg = {
+            id: asstMsgId,
+            sender: 'assistant',
+            text: chatRes.text,
+            citations: citations,
+            verified: chatRes.verified,
+            engine: chatRes.engine,
+            timestamp: getFormattedTime()
+          };
+          onAddMessage(assistantMsg);
+        } else {
+          const groundedResult = generateGroundedResponse(query);
+          const assistantMsg = {
+            id: asstMsgId,
+            sender: 'assistant',
+            text: groundedResult.text,
+            citations: groundedResult.citations,
+            verified: true,
+            engine: 'local-fallback',
+            timestamp: getFormattedTime()
+          };
+          onAddMessage(assistantMsg);
+        }
+      } catch {
         const groundedResult = generateGroundedResponse(query);
         const assistantMsg = {
-          id: `msg-asst-${Date.now()}`,
+          id: asstMsgId,
           sender: 'assistant',
           text: groundedResult.text,
           citations: groundedResult.citations,
           verified: true,
-          engine: 'local-fallback',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          engine: 'offline-grounded-fallback',
+          timestamp: getFormattedTime()
         };
         onAddMessage(assistantMsg);
       }
-    } catch (err) {
-      console.warn("Error calling notebook QA:", err);
-      const groundedResult = generateGroundedResponse(query);
-      const assistantMsg = {
-        id: `msg-asst-${Date.now()}`,
-        sender: 'assistant',
-        text: groundedResult.text,
-        citations: groundedResult.citations,
-        verified: true,
-        engine: 'offline-grounded-fallback',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
-      onAddMessage(assistantMsg);
     } finally {
+      setStreamingMessage(null);
       setIsGenerating(false);
+      abortControllerRef.current = null;
     }
   };
 
@@ -442,8 +537,89 @@ export default function ChatPanel({
           });
         })()}
 
-        {/* Generating Animation */}
-        {isGenerating && (
+        {/* Streaming Live Assistant Bubble */}
+        {streamingMessage && (
+          <div className="chat-bubble-wrapper assistant-message animate-fade-in">
+            <div className="message-avatar">
+              <Bot size={16} className="text-gold animate-pulse" />
+            </div>
+            <div className="message-content-box">
+              <div className="message-meta-row" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span className="sender-name font-bold">CET AI Assistant</span>
+                <span className="badge badge-gold" style={{ fontSize: '10px', padding: '1px 6px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <span className="generating-dot" style={{ width: '4px', height: '4px', margin: 0 }}></span>
+                  <span>Streaming...</span>
+                </span>
+                <span className="message-time font-mono">{streamingMessage.timestamp}</span>
+              </div>
+              <div className="message-body">
+                {streamingMessage.text ? (
+                  <>
+                    {renderMessageContent(streamingMessage.text, streamingMessage.citations)}
+                    <span 
+                      style={{ 
+                        display: 'inline-block', 
+                        width: '3px', 
+                        height: '14px', 
+                        background: '#d4af37', 
+                        marginLeft: '4px', 
+                        verticalAlign: 'middle', 
+                        animation: 'pulse 1s infinite' 
+                      }} 
+                    />
+                  </>
+                ) : (
+                  <div className="generating-indicator">
+                    <span className="generating-dot"></span>
+                    <span className="generating-dot"></span>
+                    <span className="generating-dot"></span>
+                    <span className="generating-text">Searching indexed passages & streaming answer...</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Supporting Passages & Citations List if streamed */}
+              {streamingMessage.citations && streamingMessage.citations.length > 0 && (
+                <div className="citations-tray-container" style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px dashed rgba(15, 34, 64, 0.15)' }}>
+                  <span className="text-xs font-bold text-navy" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '6px' }}>
+                    <FileText size={12} className="text-gold" />
+                    Verified Source Citations:
+                  </span>
+                  <div className="citations-cards-list" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {streamingMessage.citations.map((c, cIdx) => (
+                      <div 
+                        key={cIdx} 
+                        className="citation-card-pill"
+                        onClick={() => onCitationClick(c)}
+                        title={`Click to locate ${c.label || `${c.docName}, Page ${c.page}`} in document viewer`}
+                        style={{
+                          cursor: 'pointer',
+                          padding: '6px 10px',
+                          borderRadius: '6px',
+                          background: 'rgba(15, 34, 64, 0.04)',
+                          border: '1px solid rgba(15, 34, 64, 0.12)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontWeight: 600, fontSize: '0.8rem', color: '#0F2240', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <FileText size={11} className="text-navy" />
+                            {c.label || `${c.docName}, Page ${c.page}`}
+                          </span>
+                          <span className="badge badge-gold" style={{ fontSize: '0.68rem', padding: '1px 6px', cursor: 'pointer' }}>
+                            Locate in PDF →
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Generic Generating Animation (if streaming hasn't started yet) */}
+        {isGenerating && !streamingMessage && (
           <div className="chat-bubble-wrapper assistant-message animate-fade-in">
             <div className="message-avatar">
               <Bot size={16} className="text-gold animate-pulse" />
@@ -492,14 +668,27 @@ export default function ChatPanel({
             onChange={(e) => setInputText(e.target.value)}
             disabled={isGenerating}
           />
-          <button 
-            type="submit" 
-            className="btn btn-gold chat-send-btn"
-            disabled={!inputText.trim() || isGenerating}
-            aria-label="Send query"
-          >
-            <Send size={16} />
-          </button>
+          {isGenerating ? (
+            <button 
+              type="button" 
+              className="btn btn-secondary chat-send-btn"
+              onClick={handleStop}
+              title="Stop streaming response"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', minWidth: '70px', padding: '0 8px' }}
+            >
+              <Square size={13} fill="currentColor" className="text-error" />
+              <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>Stop</span>
+            </button>
+          ) : (
+            <button 
+              type="submit" 
+              className="btn btn-gold chat-send-btn"
+              disabled={!inputText.trim()}
+              aria-label="Send query"
+            >
+              <Send size={16} />
+            </button>
+          )}
         </form>
       </div>
     </div>
