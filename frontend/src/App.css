@@ -1285,6 +1285,108 @@ body:has(.workspace-page) {
   position: relative;
 }
 
+/* Focus Modes for Workspace Panels */
+@media (min-width: 861px) {
+  .workspace-panels-grid.mode-balanced {
+    grid-template-columns: 340px minmax(340px, 1fr) 420px;
+  }
+
+  .workspace-panels-grid.mode-reading {
+    grid-template-columns: minmax(460px, 1.45fr) minmax(340px, 1fr) 38px;
+  }
+
+  .workspace-panels-grid.mode-studio {
+    grid-template-columns: 38px minmax(320px, 1fr) minmax(500px, 1.6fr);
+  }
+
+  .workspace-panel.panel-collapsed-desktop {
+    display: none !important;
+  }
+}
+
+/* Collapsed Panel Strip & Restore Button */
+.collapsed-panel-strip {
+  width: 38px;
+  height: 100%;
+  background: #f1f5f9;
+  border-left: 1px solid #cbd5e1;
+  border-right: 1px solid #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 0;
+  z-index: 5;
+}
+
+.collapsed-strip-btn {
+  background: transparent;
+  border: none;
+  color: var(--iitp-navy-900, #0f2240);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px;
+  width: 100%;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+}
+
+.collapsed-strip-btn:hover {
+  background: rgba(212, 175, 55, 0.18);
+  color: var(--iitp-gold-600, #b8860b);
+}
+
+.strip-vertical-label {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Focus Mode Selector in Top Bar */
+.focus-mode-selector {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(15, 34, 64, 0.06);
+  border-radius: var(--radius-sm, 6px);
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid rgba(15, 34, 64, 0.12);
+  margin-right: 6px;
+}
+
+.focus-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary, #475569);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.focus-mode-btn:hover {
+  color: var(--iitp-navy-900, #0f2240);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.focus-mode-btn.active {
+  background: #ffffff;
+  color: var(--iitp-navy-900, #0f2240);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  font-weight: 700;
+}
+
 .workspace-panel {
   background: var(--bg-surface);
   height: 100%;
@@ -2864,7 +2966,64 @@ body:has(.workspace-page) {
   font-family: var(--font-mono);
 }
 
-/* Deck Controls */
+/* Deck Controls & Speed Selector */
+.player-deck-container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+}
+
+.speed-pills-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.speed-selector-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-right: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.speed-pill-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-family: var(--font-mono, monospace);
+  padding: 2px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.speed-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+
+.speed-pill-btn.active {
+  background: var(--iitp-gold-400, #d4af37);
+  color: var(--iitp-navy-950, #081220);
+  border-color: var(--iitp-gold-400, #d4af37);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(212, 175, 55, 0.35);
+}
+
 .player-controls-row {
   display: flex;
   align-items: center;

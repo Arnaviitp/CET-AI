@@ -347,12 +347,8 @@ export default function AudioOverviewView({
     setActiveSpeakingTurn(null);
   };
 
-  const handleSpeedChange = () => {
-    const speeds = [1, 1.25, 1.5, 2];
-    const nextIdx = (speeds.indexOf(playbackSpeed) + 1) % speeds.length;
-    const newSpeed = speeds[nextIdx];
+  const handleSetSpecificSpeed = (newSpeed) => {
     setPlaybackSpeed(newSpeed);
-
     if (isPlaying && !isPaused) {
       startSpeakingFromText(cleanSpeechText, newSpeed, activeSpeakingTurn);
     }
@@ -580,47 +576,57 @@ ${effectiveAudio.script}
           </div>
         </div>
 
-        {/* Main Deck Controls */}
-        <div className="player-controls-row">
-          <button 
-            type="button"
-            className="speed-btn-chip"
-            onClick={handleSpeedChange}
-            title="Adjust speech playback rate"
-          >
-            <Gauge size={12} style={{ display: 'inline', marginRight: '4px' }} />
-            <span>{playbackSpeed}x</span>
-          </button>
+        {/* Speed Selector Pill Row & Main Deck Controls */}
+        <div className="player-deck-container">
+          <div className="speed-pills-row" title="Select narration playback speed">
+            <span className="speed-selector-label">
+              <Gauge size={12} />
+              <span>Speed:</span>
+            </span>
+            {[0.75, 1, 1.25, 1.5, 2].map(speed => (
+              <button
+                key={speed}
+                type="button"
+                className={`speed-pill-btn ${playbackSpeed === speed ? 'active' : ''}`}
+                onClick={() => handleSetSpecificSpeed(speed)}
+                title={`Play dialogue at ${speed}x speed`}
+              >
+                {speed}x
+              </button>
+            ))}
+          </div>
 
-          <button 
-            type="button"
-            className="control-icon-btn"
-            onClick={() => { handleStop(); startSpeakingFromText(cleanSpeechText, playbackSpeed, null); }}
-            title="Restart dialogue from the beginning"
-            aria-label="Restart audio"
-          >
-            <RotateCcw size={16} />
-          </button>
+          <div className="player-controls-row">
+            <button 
+              type="button"
+              className="control-icon-btn"
+              onClick={() => { handleStop(); startSpeakingFromText(cleanSpeechText, playbackSpeed, null); }}
+              title="Restart dialogue from the beginning"
+              aria-label="Restart audio"
+            >
+              <RotateCcw size={16} />
+            </button>
 
-          <button 
-            type="button"
-            className={`player-play-btn ${isPlaying ? 'btn-active-pulse' : ''}`}
-            onClick={handleTogglePlay}
-            aria-label={isPlaying ? 'Pause spoken audio' : 'Play spoken overview'}
-            title={isPlaying ? 'Pause' : isPaused ? 'Resume' : 'Play Spoken Overview'}
-          >
-            {isPlaying ? <Pause size={24} /> : <Play size={24} style={{ marginLeft: '3px' }} />}
-          </button>
+            <button 
+              type="button"
+              className={`player-play-btn ${isPlaying ? 'btn-active-pulse' : ''}`}
+              onClick={handleTogglePlay}
+              aria-label={isPlaying ? 'Pause spoken audio' : 'Play spoken overview'}
+              title={isPlaying ? 'Pause' : isPaused ? 'Resume' : 'Play Spoken Overview'}
+            >
+              {isPlaying ? <Pause size={24} /> : <Play size={24} style={{ marginLeft: '3px' }} />}
+            </button>
 
-          <button 
-            type="button"
-            className="control-icon-btn"
-            onClick={handleStop}
-            title="Stop audio playback"
-            aria-label="Stop audio"
-          >
-            <Square size={16} />
-          </button>
+            <button 
+              type="button"
+              className="control-icon-btn"
+              onClick={handleStop}
+              title="Stop audio playback"
+              aria-label="Stop audio"
+            >
+              <Square size={16} />
+            </button>
+          </div>
         </div>
       </div>
 

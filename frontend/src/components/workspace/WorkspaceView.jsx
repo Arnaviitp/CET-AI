@@ -6,7 +6,9 @@ import {
   Layers, 
   Edit3, 
   Check, 
-  MessageSquare
+  MessageSquare,
+  BookOpen,
+  LayoutGrid
 } from 'lucide-react';
 import DocumentPanel from './DocumentPanel';
 import ChatPanel from './ChatPanel';
@@ -28,6 +30,8 @@ export default function WorkspaceView({
   const [highlightedCitation, setHighlightedCitation] = useState(null);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(notebook?.title || '');
+  // For desktop: focus mode 'balanced' | 'reading' | 'studio'
+  const [desktopMode, setDesktopMode] = useState('balanced');
   // For mobile / tablet: tab switcher between 'doc' | 'chat' | 'studio'
   const [mobileActivePanel, setMobileActivePanel] = useState('chat');
 
@@ -142,6 +146,37 @@ export default function WorkspaceView({
           </div>
 
           <div className="top-bar-right hide-on-mobile">
+            {/* Desktop Focus Mode Selector */}
+            <div className="focus-mode-selector hide-on-mobile-tablet" role="group" aria-label="Workspace Focus Mode">
+              <button 
+                type="button"
+                className={`focus-mode-btn ${desktopMode === 'balanced' ? 'active' : ''}`}
+                onClick={() => setDesktopMode('balanced')}
+                title="Balanced 3-Column View (Document + Chat + Study Studio)"
+              >
+                <LayoutGrid size={13} />
+                <span>Balanced</span>
+              </button>
+              <button 
+                type="button"
+                className={`focus-mode-btn ${desktopMode === 'reading' ? 'active' : ''}`}
+                onClick={() => setDesktopMode('reading')}
+                title="Reading Focus (Expanded Document Viewer + Chat Copilot)"
+              >
+                <BookOpen size={13} />
+                <span>Reading</span>
+              </button>
+              <button 
+                type="button"
+                className={`focus-mode-btn ${desktopMode === 'studio' ? 'active' : ''}`}
+                onClick={() => setDesktopMode('studio')}
+                title="Study Focus (Expanded Study Studio + Chat Copilot)"
+              >
+                <Layers size={13} />
+                <span>Studio</span>
+              </button>
+            </div>
+
             <button 
               className="btn btn-gold btn-sm"
               onClick={onOpenUploadModal}
@@ -155,10 +190,27 @@ export default function WorkspaceView({
       </div>
 
       {/* 3-Panel Split Workspace Layout */}
-      <div className="workspace-panels-grid">
+      <div className={`workspace-panels-grid mode-${desktopMode}`}>
+        {/* Collapsed Document Reopen Strip */}
+        {desktopMode === 'studio' && (
+          <div className="collapsed-panel-strip collapsed-left hide-on-mobile-tablet">
+            <button
+              type="button"
+              className="collapsed-strip-btn"
+              onClick={() => setDesktopMode('balanced')}
+              title="Expand Document Viewer Panel"
+            >
+              <FileText size={14} />
+              <span className="strip-vertical-label">Document Viewer</span>
+            </button>
+          </div>
+        )}
+
         {/* Panel 1: Source / Document Viewer (Left) */}
         <section 
-          className={`workspace-panel panel-document ${mobileActivePanel === 'doc' ? 'mobile-visible' : 'mobile-hidden'}`}
+          className={`workspace-panel panel-document ${mobileActivePanel === 'doc' ? 'mobile-visible' : 'mobile-hidden'} ${
+            desktopMode === 'studio' ? 'panel-collapsed-desktop' : ''
+          }`}
           aria-label="Source Document Previewer"
         >
           <DocumentPanel 
@@ -188,7 +240,9 @@ export default function WorkspaceView({
 
         {/* Panel 3: Study Tools Studio Panel (Right) */}
         <section 
-          className={`workspace-panel panel-studio ${mobileActivePanel === 'studio' ? 'mobile-visible' : 'mobile-hidden'}`}
+          className={`workspace-panel panel-studio ${mobileActivePanel === 'studio' ? 'mobile-visible' : 'mobile-hidden'} ${
+            desktopMode === 'reading' ? 'panel-collapsed-desktop' : ''
+          }`}
           aria-label="Study Tools Studio"
         >
           <StudyStudioPanel 
@@ -199,6 +253,21 @@ export default function WorkspaceView({
             initialTab={initialStudioTab}
           />
         </section>
+
+        {/* Collapsed Study Studio Reopen Strip */}
+        {desktopMode === 'reading' && (
+          <div className="collapsed-panel-strip collapsed-right hide-on-mobile-tablet">
+            <button
+              type="button"
+              className="collapsed-strip-btn"
+              onClick={() => setDesktopMode('balanced')}
+              title="Expand Study Studio Panel"
+            >
+              <Layers size={14} />
+              <span className="strip-vertical-label">Study Studio</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
