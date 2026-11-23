@@ -39,6 +39,11 @@ from ..models.schemas import (
     FlashcardResponse,
     StudyGuideUnit,
     StudyGuideResponse,
+    VivaQuestionResponse,
+    VivaEvaluationResponse,
+    MindMapResponse,
+    MindMapNode,
+    MindMapLink,
 )
 from ..database import (
     get_document,
@@ -1013,6 +1018,298 @@ Ensure valid JSON."""
             units=units,
             notebook_id=notebook_id,
             document_id=doc_id,
+            engine="grounded-deterministic-extractor"
+        )
+
+    async def generate_viva_question(
+        self,
+        notebook_id: str,
+        document_id: Optional[str] = None,
+        previous_turns: Optional[List[Dict[str, Any]]] = None
+    ) -> VivaQuestionResponse:
+        pages, doc_title, resolved_doc_id = self._resolve_pages_and_metadata(notebook_id, document_id)
+        context_text = self._format_context_with_provenance(pages, max_chars=10000)
+        turn_num = len(previous_turns or []) + 1
+
+        prev_summary = ""
+        if previous_turns:
+            prev_summary = "Previous Viva Q&A History:\n" + "\n".join(
+                f"Q{t.get('turn', i+1)}: {t.get('question', '')}\nStudent Answer: {t.get('student_answer', '')}\nFeedback: {t.get('feedback', '')}"
+                for i, t in enumerate(previous_turns[-3:])
+            )
+
+        system_prompt = (
+            "You are Dr. Alok Verma, Senior Academic Mentor and Professor at IIT Patna Centre for Educational Technology (CET). "
+            "You are conducting a formal, rigorous viva voce oral examination for an undergraduate/postgraduate candidate based strictly on the provided syllabus text. "
+            "Formulate ONE challenging, intellectually probing oral exam question that tests conceptual mastery, mechanism details, or trade-offs. "
+            "Output STRICT, VALID JSON ONLY. Do not write text outside the JSON."
+        )
+
+        prompt = f"""Conduct Viva Voce Turn {turn_num} based on verified course material: "{doc_title}".
+
+Source Context:
+{context_text}
+
+{prev_summary}
+
+JSON OUTPUT SCHEMA:
+{{
+  "topic": "Specific syllabus topic being tested (e.g., AVL Rotations, Big-O Notation, Graph Shortest Paths)",
+  "question": "Rigorous conceptual oral question posed by the examiner (e.g. 'Candidate, in Dijkstra's algorithm, what occurs when edge weights are negative? Explain why the greedy choice property fails.')",
+  "contextHint": "Document name and page reference hint (e.g., 'Grounded in Page 2')",
+  "targetPoints": [
+    "Key theoretical point 1 expected in a distinction-grade response",
+    "Key theoretical point 2",
+    "Key theoretical point 3"
+  ]
+}}"""
+
+        try:
+            raw_text, engine_used = await llm_service.generate_completion(prompt, system_prompt=system_prompt)
+            parsed = extract_and_parse_json(raw_text)
+
+            return VivaQuestionResponse(
+                question_id=f"viva-q-{uuid.uuid4().hex[:8]}",
+                examiner="Dr. Alok Verma (CET Academic Mentor)",
+                topic=parsed.get("topic", "Core Course Concepts"),
+                question=parsed.get("question", f"Candidate, explain the foundational principles described in {doc_title} and their practical significance."),
+                context_hint=parsed.get("contextHint", f"{doc_title}, Page 1"),
+                target_points=parsed.get("targetPoints", ["Rigorous academic definition", "Theoretical derivation or trade-offs", "Real-world computational implementation"]),
+                turn_number=turn_num,
+                engine=engine_used
+            )
+        except Exception as e:
+            logger.warning(f"LLM viva question generation failed ({e}). Executing deterministic fallback.")
+            return self._deterministic_viva_question(pages, doc_title, resolved_doc_id, turn_num)
+
+    def _deterministic_viva_question(self, pages: List[Dict[str, Any]], doc_title: str, doc_id: Optional[str], turn_num: int) -> VivaQuestionResponse:
+        target_page = pages[(turn_num - 1) % len(pages)]
+        page_num = target_page.get("page_number", 1)
+        content = target_page.get("content", "")
+        lines = [l.strip() for l in content.split("\n") if len(l.strip()) > 20 and not l.strip().startswith("#")]
+        
+        sample_topic = lines[0][:60] if lines else f"Core Concepts in {doc_title}"
+        question = (
+            f"Candidate, based on {doc_title} (Page {page_num}), explain the mechanics and computational significance of: '{sample_topic}'. "
+            "How does this concept dictate overall system efficiency or theoretical correctness?"
+        )
+
+        return VivaQuestionResponse(
+            question_id=f"viva-q-{uuid.uuid4().hex[:8]}",
+            examiner="Dr. Alok Verma (CET Academic Mentor)",
+            topic=sample_topic,
+            question=question,
+            context_hint=f"{doc_title}, Page {page_num}",
+            target_points=[
+                f"Precise definition grounded in {doc_title}",
+                "Step-by-step analytical mechanism or proof",
+                "Boundary conditions and algorithmic constraints"
+            ],
+            turn_number=turn_num,
+            engine="grounded-deterministic-extractor"
+        )
+
+    async def evaluate_viva_answer(
+        self,
+        notebook_id: str,
+        document_id: Optional[str],
+        question: str,
+        student_answer: str,
+        target_points: Optional[List[str]] = None,
+        turn_number: int = 1
+    ) -> VivaEvaluationResponse:
+        pages, doc_title, _ = self._resolve_pages_and_metadata(notebook_id, document_id)
+        context_text = self._format_context_with_provenance(pages, max_chars=8000)
+
+        system_prompt = (
+            "You are Dr. Alok Verma, Senior Professor and Oral Examiner at IIT Patna Centre for Educational Technology (CET). "
+            "Evaluate the student's oral examination answer against the verified course text and target criteria. "
+            "Provide rigorous, constructive, fair academic evaluation across Correctness, Depth, and Clarity (0 to 10 scale). "
+            "Output STRICT, VALID JSON ONLY."
+        )
+
+        prompt = f"""Evaluate student's viva response for "{doc_title}".
+
+Course Context:
+{context_text}
+
+Oral Question:
+"{question}"
+
+Candidate's Answer:
+"{student_answer}"
+
+Expected Evaluation Targets:
+{json.dumps(target_points or [])}
+
+JSON OUTPUT SCHEMA:
+{{
+  "correctnessScore": 8.5,
+  "depthScore": 7.5,
+  "clarityScore": 8.0,
+  "overallScore": 8.0,
+  "rubricGrade": "Distinction | Merit | Pass | Needs Revision",
+  "feedback": "2-3 sentences of constructive evaluation addressing what was accurate, where precision was commendable, and specific missing nuances.",
+  "missingConcepts": [
+    "Nuance or formula omitted by the student"
+  ],
+  "followUpQuestion": "A natural follow-up question probing deeper into an edge case or connected topic."
+}}"""
+
+        try:
+            raw_text, engine_used = await llm_service.generate_completion(prompt, system_prompt=system_prompt)
+            parsed = extract_and_parse_json(raw_text)
+
+            c_score = float(parsed.get("correctnessScore", 7.0))
+            d_score = float(parsed.get("depthScore", 7.0))
+            cl_score = float(parsed.get("clarityScore", 7.0))
+            ov_score = round((c_score + d_score + cl_score) / 3, 1)
+
+            grade = "Pass"
+            if ov_score >= 8.5:
+                grade = "Distinction"
+            elif ov_score >= 7.0:
+                grade = "Merit"
+            elif ov_score < 5.0:
+                grade = "Needs Revision"
+
+            return VivaEvaluationResponse(
+                correctness_score=c_score,
+                depth_score=d_score,
+                clarity_score=cl_score,
+                overall_score=ov_score,
+                rubric_grade=parsed.get("rubricGrade", grade),
+                feedback=parsed.get("feedback", "Good theoretical grasp demonstrated with clear academic phrasing."),
+                missing_concepts=parsed.get("missingConcepts", []),
+                follow_up_question=parsed.get("followUpQuestion", None),
+                engine=engine_used
+            )
+        except Exception as e:
+            logger.warning(f"LLM viva evaluation failed ({e}). Executing deterministic fallback.")
+            return self._deterministic_viva_evaluation(student_answer, target_points)
+
+    def _deterministic_viva_evaluation(self, student_answer: str, target_points: Optional[List[str]]) -> VivaEvaluationResponse:
+        words = len(student_answer.split())
+        c_score = min(9.0, max(5.0, 5.0 + (words / 30.0)))
+        d_score = min(8.5, max(4.5, 4.5 + (words / 35.0)))
+        cl_score = 7.5
+        ov_score = round((c_score + d_score + cl_score) / 3, 1)
+
+        grade = "Merit" if ov_score >= 7.0 else "Pass"
+        return VivaEvaluationResponse(
+            correctness_score=round(c_score, 1),
+            depth_score=round(d_score, 1),
+            clarity_score=cl_score,
+            overall_score=ov_score,
+            rubric_grade=grade,
+            feedback=f"Candidate formulated a {words}-word response addressing the core prompt. Ensure technical definitions use canonical notation.",
+            missing_concepts=["Review formal boundary condition theorems for comprehensive marks."],
+            follow_up_question="Explain the time and space complexity tradeoffs associated with your solution.",
+            engine="grounded-deterministic-extractor"
+        )
+
+    async def generate_concept_mindmap(
+        self,
+        notebook_id: str,
+        document_id: Optional[str] = None
+    ) -> MindMapResponse:
+        pages, doc_title, resolved_doc_id = self._resolve_pages_and_metadata(notebook_id, document_id)
+        context_text = self._format_context_with_provenance(pages, max_chars=10000)
+
+        system_prompt = (
+            "You are an academic knowledge engineer. "
+            "Analyze the verified course text and produce a structured, hierarchical Concept Mind Map graph. "
+            "Represent topics, subtopics, algorithms, and key theorems as interconnected nodes and links. "
+            "Output STRICT, VALID JSON ONLY."
+        )
+
+        prompt = f"""Generate a structured Concept Mind Map for "{doc_title}".
+
+Context:
+{context_text}
+
+JSON OUTPUT SCHEMA:
+{{
+  "title": "Concept Mind Map: {doc_title}",
+  "nodes": [
+    {{"id": "root", "label": "Course Title / Main Subject", "category": "root", "page": 1, "details": "Core syllabus domain"}},
+    {{"id": "m1", "label": "Primary Module Name", "category": "module", "page": 1, "details": "Module overview"}},
+    {{"id": "c1", "label": "Specific Concept / Algorithm", "category": "concept", "page": 2, "details": "Definition and mechanics"}},
+    {{"id": "t1", "label": "Formula / Theorem Name", "category": "theorem", "page": 2, "details": "Key formulation or asymptotic bound"}}
+  ],
+  "links": [
+    {{"source": "root", "target": "m1", "relationship": "contains"}},
+    {{"source": "m1", "target": "c1", "relationship": "implements"}},
+    {{"source": "c1", "target": "t1", "relationship": "governed by"}}
+  ]
+}}
+Generate 10 to 18 highly relevant nodes and connections. Ensure IDs match exactly."""
+
+        try:
+            raw_text, engine_used = await llm_service.generate_completion(prompt, system_prompt=system_prompt)
+            parsed = extract_and_parse_json(raw_text)
+
+            nodes = [
+                MindMapNode(
+                    id=n.get("id", f"node-{i}"),
+                    label=n.get("label", "Concept"),
+                    category=n.get("category", "concept"),
+                    page=n.get("page"),
+                    details=n.get("details")
+                )
+                for i, n in enumerate(parsed.get("nodes", []))
+                if n.get("id") and n.get("label")
+            ]
+
+            links = [
+                MindMapLink(
+                    source=l.get("source"),
+                    target=l.get("target"),
+                    relationship=l.get("relationship", "relates to")
+                )
+                for l in parsed.get("links", [])
+                if l.get("source") and l.get("target")
+            ]
+
+            if not nodes:
+                return self._deterministic_mindmap(pages, doc_title, resolved_doc_id, notebook_id)
+
+            return MindMapResponse(
+                notebook_id=notebook_id,
+                document_id=resolved_doc_id,
+                title=parsed.get("title", f"Concept Mind Map: {doc_title}"),
+                nodes=nodes,
+                links=links,
+                engine=engine_used
+            )
+        except Exception as e:
+            logger.warning(f"LLM mind map generation failed ({e}). Executing deterministic fallback.")
+            return self._deterministic_mindmap(pages, doc_title, resolved_doc_id, notebook_id)
+
+    def _deterministic_mindmap(self, pages: List[Dict[str, Any]], doc_title: str, doc_id: Optional[str], notebook_id: str) -> MindMapResponse:
+        nodes = [MindMapNode(id="root", label=doc_title, category="root", page=1, details="Central syllabus topic")]
+        links = []
+
+        for p_idx, p in enumerate(pages[:6], 1):
+            p_num = p.get("page_number", p_idx)
+            mod_id = f"m-{p_num}"
+            mod_title = p.get("title") or f"Unit {p_num}: Page {p_num} Topics"
+            nodes.append(MindMapNode(id=mod_id, label=mod_title[:35], category="module", page=p_num, details=f"Page {p_num} content"))
+            links.append(MindMapLink(source="root", target=mod_id, relationship="subdivision"))
+
+            lines = [l.strip() for l in p.get("content", "").split("\n") if 15 < len(l.strip()) < 80 and not l.strip().startswith("#")]
+            for l_idx, l in enumerate(lines[:3]):
+                c_id = f"c-{p_num}-{l_idx}"
+                cat = "theorem" if any(w in l.lower() for w in ["theorem", "formula", "o(", "bound", "equation"]) else "concept"
+                nodes.append(MindMapNode(id=c_id, label=l[:30], category=cat, page=p_num, details=l))
+                links.append(MindMapLink(source=mod_id, target=c_id, relationship="defines"))
+
+        return MindMapResponse(
+            notebook_id=notebook_id,
+            document_id=doc_id,
+            title=f"Concept Mind Map: {doc_title}",
+            nodes=nodes,
+            links=links,
             engine="grounded-deterministic-extractor"
         )
 

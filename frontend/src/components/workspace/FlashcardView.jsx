@@ -3,8 +3,7 @@ import {
   RotateCw, 
   ChevronLeft, 
   ChevronRight, 
-  CheckCircle, 
-  AlertCircle, 
+  AlertCircle,
   Shuffle, 
   RotateCcw,
   Sparkles,
@@ -28,6 +27,7 @@ export default function FlashcardView({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [masteredMap, setMasteredMap] = useState({});
+  const [srsRatings, setSrsRatings] = useState({}); // { [cardId]: 'again' | 'hard' | 'good' | 'easy' }
   const [selectedNumCards, setSelectedNumCards] = useState(8);
   const [isLoading, setIsLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -44,6 +44,73 @@ export default function FlashcardView({
       setIsFlipped(false);
     }
   }, [flashcards]);
+
+  const currentCard = deck && deck.length > 0 ? deck[currentIndex] : null;
+  const totalCards = deck ? deck.length : 0;
+  const currentSrs = currentCard ? srsRatings[currentCard.id] : null;
+  const isCurrentMastered = currentCard ? (masteredMap[currentCard.id] ?? currentCard.isMastered) : false;
+
+  const totalMastered = deck ? deck.filter(c => masteredMap[c.id] ?? c.isMastered).length : 0;
+  const masteryPercentage = totalCards > 0 ? Math.round((totalMastered / totalCards) * 100) : 0;
+
+  const handleFlip = () => {
+    setIsFlipped(!isFlipped);
+  };
+
+  const handleNext = () => {
+    setIsFlipped(false);
+    setCurrentIndex(prev => (prev + 1) % totalCards);
+  };
+
+  const handlePrev = () => {
+    setIsFlipped(false);
+    setCurrentIndex(prev => (prev - 1 + totalCards) % totalCards);
+  };
+
+  const handleRateSRS = (cardId, rating) => {
+    if (!cardId) return;
+    const isMastered = rating === 'good' || rating === 'easy';
+    setSrsRatings(prev => ({
+      ...prev,
+      [cardId]: rating
+    }));
+    setMasteredMap(prev => ({
+      ...prev,
+      [cardId]: isMastered
+    }));
+  };
+
+  // Keyboard navigation shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (!deck || deck.length === 0) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setIsFlipped(prev => !prev);
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        setIsFlipped(false);
+        setCurrentIndex(prev => (prev + 1) % totalCards);
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        setIsFlipped(false);
+        setCurrentIndex(prev => (prev - 1 + totalCards) % totalCards);
+      } else if (e.key === '1') {
+        if (currentCard) handleRateSRS(currentCard.id, 'again');
+      } else if (e.key === '2') {
+        if (currentCard) handleRateSRS(currentCard.id, 'hard');
+      } else if (e.key === '3') {
+        if (currentCard) handleRateSRS(currentCard.id, 'good');
+      } else if (e.key === '4') {
+        if (currentCard) handleRateSRS(currentCard.id, 'easy');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [deck, totalCards, currentCard]);
 
   const handleExportAnki = async () => {
     if (!deck || deck.length === 0 || !notebookId) return;
@@ -82,34 +149,6 @@ export default function FlashcardView({
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const currentCard = deck && deck.length > 0 ? deck[currentIndex] : null;
-  const totalCards = deck ? deck.length : 0;
-  const isCurrentMastered = currentCard ? (masteredMap[currentCard.id] ?? currentCard.isMastered) : false;
-
-  const totalMastered = deck ? deck.filter(c => masteredMap[c.id] ?? c.isMastered).length : 0;
-  const masteryPercentage = totalCards > 0 ? Math.round((totalMastered / totalCards) * 100) : 0;
-
-  const handleFlip = () => {
-    setIsFlipped(!isFlipped);
-  };
-
-  const handleNext = () => {
-    setIsFlipped(false);
-    setCurrentIndex(prev => (prev + 1) % totalCards);
-  };
-
-  const handlePrev = () => {
-    setIsFlipped(false);
-    setCurrentIndex(prev => (prev - 1 + totalCards) % totalCards);
-  };
-
-  const toggleMastery = (cardId, status) => {
-    setMasteredMap(prev => ({
-      ...prev,
-      [cardId]: status
-    }));
   };
 
   const handleShuffle = () => {
@@ -349,29 +388,62 @@ export default function FlashcardView({
               </button>
             </div>
 
-            {/* Active Recall Mastery Rating */}
-            <div className="mastery-rating-buttons">
+            {/* Active Recall Spaced Repetition (SRS) Rating */}
+            <div className="srs-rating-suite" role="group" aria-label="Spaced Repetition Recall Confidence">
               <button 
-                className={`rating-btn btn-need-review ${!isCurrentMastered ? 'active' : ''}`}
+                className={`srs-btn srs-again ${currentSrs === 'again' ? 'active' : ''}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  toggleMastery(currentCard.id, false);
+                  handleRateSRS(currentCard.id, 'again');
                 }}
+                title="Forgot or incorrect answer (shortcut: 1)"
               >
-                <AlertCircle size={15} />
-                <span>Need Review</span>
+                <span className="srs-key">1</span>
+                <span className="srs-label">Again</span>
+                <span className="srs-interval">&lt;1m</span>
               </button>
               <button 
-                className={`rating-btn btn-mastered ${isCurrentMastered ? 'active' : ''}`}
+                className={`srs-btn srs-hard ${currentSrs === 'hard' ? 'active' : ''}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  toggleMastery(currentCard.id, true);
+                  handleRateSRS(currentCard.id, 'hard');
                 }}
+                title="Recalled with effort or uncertainty (shortcut: 2)"
               >
-                <CheckCircle size={15} />
-                <span>Mark Mastered</span>
+                <span className="srs-key">2</span>
+                <span className="srs-label">Hard</span>
+                <span className="srs-interval">1d</span>
+              </button>
+              <button 
+                className={`srs-btn srs-good ${currentSrs === 'good' ? 'active' : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleRateSRS(currentCard.id, 'good');
+                }}
+                title="Good recall with confidence (shortcut: 3)"
+              >
+                <span className="srs-key">3</span>
+                <span className="srs-label">Good</span>
+                <span className="srs-interval">3d</span>
+              </button>
+              <button 
+                className={`srs-btn srs-easy ${currentSrs === 'easy' ? 'active' : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleRateSRS(currentCard.id, 'easy');
+                }}
+                title="Effortless recall (shortcut: 4)"
+              >
+                <span className="srs-key">4</span>
+                <span className="srs-label">Easy</span>
+                <span className="srs-interval">7d</span>
               </button>
             </div>
+          </div>
+
+          {/* Keyboard shortcut hint banner */}
+          <div className="srs-keyboard-hint">
+            <span>⌨ <strong>Space</strong> Flip · <strong>← / →</strong> Nav · <strong>1–4</strong> Rate SRS Recall</span>
           </div>
         </>
       )}

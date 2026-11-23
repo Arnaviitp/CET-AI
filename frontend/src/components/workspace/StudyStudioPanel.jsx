@@ -7,7 +7,9 @@ import {
   Headphones,
   Maximize2,
   Minimize2,
-  BookMarked
+  BookMarked,
+  Award,
+  Network
 } from 'lucide-react';
 import SummaryView from './SummaryView';
 import QuizView from './QuizView';
@@ -15,6 +17,8 @@ import FlashcardView from './FlashcardView';
 import StudyGuideView from './StudyGuideView';
 import AudioOverviewView from './AudioOverviewView';
 import BookRecommenderView from '../tools/BookRecommenderView';
+import MockVivaView from './MockVivaView';
+import ConceptMindMapView from './ConceptMindMapView';
 
 const resolveCourseForNotebook = (nb, doc) => {
   const tag = (nb?.programTag || '').toUpperCase();
@@ -69,6 +73,8 @@ export default function StudyStudioPanel({
     { id: 'summary', label: 'Summary', title: 'Executive Summary & Key Concepts', icon: FileText, count: activeSummary ? '1' : null },
     { id: 'quiz', label: 'Quiz', title: 'Interactive Practice Quizzes', icon: HelpCircle, count: activeQuizzes?.length },
     { id: 'flashcards', label: 'Cards', title: 'Active Recall Flashcards', icon: Layers, count: activeFlashcards?.length },
+    { id: 'viva', label: 'Viva', title: 'Mock Oral Viva Voce Defense', icon: Award },
+    { id: 'mindmap', label: 'Mind Map', title: 'Interactive Concept Knowledge Graph', icon: Network },
     { id: 'guide', label: 'Guide', title: 'Syllabus-Aligned Study Guide', icon: BookOpen, count: activeStudyGuide?.units?.length ? `${activeStudyGuide.units.length}U` : null },
     { id: 'audio', label: 'Audio', title: 'Spoken Podcast Audio Overview', icon: Headphones, hasAudio: Boolean(activeAudio) },
     { id: 'books', label: 'Books', title: 'Curriculum Textbook Recommendations', icon: BookMarked }
@@ -143,6 +149,24 @@ export default function StudyStudioPanel({
             documentId={currentDocId}
             documentTitle={currentDocTitle}
             onSaveFlashcards={(cardsData) => onUpdateStudyTool?.(notebook?.id, 'flashcards', cardsData, { documentId: currentDocId })}
+          />
+        )}
+
+        {activeTab === 'viva' && (
+          <MockVivaView
+            notebookId={notebook?.id}
+            documentId={currentDocId}
+            documentTitle={currentDocTitle}
+            onCitationClick={onCitationClick}
+          />
+        )}
+
+        {activeTab === 'mindmap' && (
+          <ConceptMindMapView
+            notebookId={notebook?.id}
+            documentId={currentDocId}
+            documentTitle={currentDocTitle}
+            onCitationClick={onCitationClick}
           />
         )}
 

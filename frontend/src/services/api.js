@@ -731,5 +731,61 @@ export async function fetchNotebookBookRecommendations(notebookId) {
   }
 }
 
+/**
+ * Mock Viva Voce & Oral Defense
+ */
+export async function generateVivaQuestion(notebookId, documentId, previousTurns = []) {
+  const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/study/viva/question`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      document_id: documentId,
+      previous_turns: previousTurns
+    })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to generate viva question.');
+  }
+  return await res.json();
+}
+
+export async function evaluateVivaAnswer(notebookId, documentId, question, studentAnswer, targetPoints = [], turnNumber = 1) {
+  const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/study/viva/evaluate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      document_id: documentId,
+      question,
+      student_answer: studentAnswer,
+      target_points: targetPoints,
+      turn_number: turnNumber
+    })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to evaluate viva answer.');
+  }
+  return await res.json();
+}
+
+/**
+ * Concept Mind Map Graph
+ */
+export async function generateConceptMindMap(notebookId, documentId) {
+  const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/study/mindmap`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      document_id: documentId
+    })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to generate concept mind map.');
+  }
+  return await res.json();
+}
+
 
 

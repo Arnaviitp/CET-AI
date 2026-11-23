@@ -273,5 +273,62 @@ class SupportedCoursesResponse(BaseModel):
     total: int
     courses: List[CourseInfoItem]
 
+# Mock Viva Voce & Oral Defense Schemas
+class VivaQuestionRequest(BaseModel):
+    document_id: Optional[str] = None
+    previous_turns: Optional[List[Dict[str, Any]]] = None
+
+class VivaQuestionResponse(BaseModel):
+    question_id: str
+    examiner: str = "Dr. Alok Verma (CET Academic Mentor)"
+    topic: str
+    question: str
+    context_hint: Optional[str] = None
+    target_points: List[str] = Field(default_factory=list)
+    turn_number: int = 1
+    engine: str = "gemini-flash"
+
+class VivaEvaluationRequest(BaseModel):
+    document_id: Optional[str] = None
+    question: str
+    student_answer: str
+    target_points: Optional[List[str]] = Field(default_factory=list)
+    turn_number: Optional[int] = 1
+
+class VivaEvaluationResponse(BaseModel):
+    correctness_score: float
+    depth_score: float
+    clarity_score: float
+    overall_score: float
+    rubric_grade: str
+    feedback: str
+    missing_concepts: List[str] = Field(default_factory=list)
+    follow_up_question: Optional[str] = None
+    engine: str = "gemini-flash"
+
+# Concept Mind Map Schemas
+class MindMapRequest(BaseModel):
+    document_id: Optional[str] = None
+
+class MindMapNode(BaseModel):
+    id: str
+    label: str
+    category: str = "concept"
+    page: Optional[int] = None
+    details: Optional[str] = None
+
+class MindMapLink(BaseModel):
+    source: str
+    target: str
+    relationship: Optional[str] = None
+
+class MindMapResponse(BaseModel):
+    notebook_id: str
+    document_id: Optional[str] = None
+    title: str
+    nodes: List[MindMapNode] = Field(default_factory=list)
+    links: List[MindMapLink] = Field(default_factory=list)
+    engine: str = "gemini-flash"
+
 
 

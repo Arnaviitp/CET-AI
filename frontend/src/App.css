@@ -5204,3 +5204,147 @@ body:has(.workspace-page) {
   align-items: flex-start;
   gap: 12px;
 }
+
+/* =========================================================================
+   Active Recall Spaced Repetition (SRS) Flashcards Suite
+   ========================================================================= */
+.srs-rating-suite {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.srs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-md, 8px);
+  border: 1.5px solid var(--border-subtle, #e2e8f0);
+  background: var(--bg-surface, #ffffff);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.srs-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.06);
+  font-size: 0.7rem;
+  font-family: var(--font-mono, monospace);
+  font-weight: 700;
+}
+
+.srs-interval {
+  font-size: 0.72rem;
+  font-family: var(--font-mono, monospace);
+  opacity: 0.75;
+}
+
+.srs-again:hover, .srs-again.active {
+  border-color: #ef4444;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.srs-hard:hover, .srs-hard.active {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.srs-good:hover, .srs-good.active {
+  border-color: #3b82f6;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.srs-easy:hover, .srs-easy.active {
+  border-color: #10b981;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.srs-keyboard-hint {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 0.74rem;
+  color: var(--text-muted, #64748b);
+  letter-spacing: 0.02em;
+}
+
+/* =========================================================================
+   Diagnostic Timed Exam & Drill Missed Modes
+   ========================================================================= */
+.timer-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 12px;
+  background: rgba(10, 25, 47, 0.07);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-navy, #0a192f);
+}
+
+.timer-live-badge.urgent {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #f87171;
+  animation: pulse-border 1.2s infinite;
+}
+
+@keyframes pulse-border {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.02); }
+}
+
+/* =========================================================================
+   Mock Viva Voce Simulator & Defense Styles
+   ========================================================================= */
+.viva-simulator-container {
+  display: flex;
+  flex-direction: column;
+}
+
+.examiner-box {
+  background: linear-gradient(135deg, #ffffff 0%, rgba(212, 175, 55, 0.04) 100%);
+  border-radius: var(--radius-md, 8px);
+}
+
+.student-answer-card textarea:focus {
+  outline: none;
+  border-color: var(--color-gold, #d4af37);
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.2);
+}
+
+/* =========================================================================
+   Concept Mind Map Knowledge Graph Styles
+   ========================================================================= */
+.mindmap-node {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+}
+
+.mindmap-node:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.03);
+}
+
+.mindmap-node.dimmed {
+  opacity: 0.35;
+  filter: grayscale(0.5);
+}
+
+.mindmap-node.selected {
+  transform: translateY(-2px);
+}

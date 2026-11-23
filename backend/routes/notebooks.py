@@ -47,7 +47,13 @@ from ..models.schemas import (
     GenerateStudyGuideRequest,
     StudyGuideResponse,
     StudyArtifactResponse,
-    SaveStudyArtifactRequest
+    SaveStudyArtifactRequest,
+    VivaQuestionRequest,
+    VivaQuestionResponse,
+    VivaEvaluationRequest,
+    VivaEvaluationResponse,
+    MindMapRequest,
+    MindMapResponse
 )
 from ..services.anki_service import create_anki_deck_package
 from ..database import (
@@ -855,4 +861,69 @@ async def save_notebook_artifact(notebook_id: str, req: SaveStudyArtifactRequest
         artifact_type=saved["artifact_type"],
         content=req.content,
         created_at=str(saved.get("created_at", ""))
+    )
+
+@router.post(
+    "/{notebook_id}/study/viva/question",
+    response_model=VivaQuestionResponse,
+    summary="Generate a mock viva voce oral examination question",
+    description="Simulates an oral examination with an IIT Patna academic mentor by generating a rigorous viva question grounded in course materials."
+)
+async def generate_viva_question(
+    notebook_id: str,
+    req: VivaQuestionRequest
+):
+    nb = get_notebook(notebook_id)
+    if not nb:
+        raise HTTPException(status_code=404, detail=f"Notebook '{notebook_id}' not found.")
+    
+    return await study_tools_service.generate_viva_question(
+        notebook_id=notebook_id,
+        document_id=req.document_id,
+        previous_turns=req.previous_turns
+    )
+
+@router.post(
+    "/{notebook_id}/study/viva/evaluate",
+    response_model=VivaEvaluationResponse,
+    summary="Evaluate candidate's oral viva response",
+    description="Critiques student's answer across correctness, depth, and clarity, providing constructive feedback and rubric grade."
+)
+async def evaluate_viva_answer(
+    notebook_id: str,
+    req: VivaEvaluationRequest
+):
+    nb = get_notebook(notebook_id)
+    if not nb:
+        raise HTTPException(status_code=404, detail=f"Notebook '{notebook_id}' not found.")
+    
+    if not req.student_answer.strip():
+        raise HTTPException(status_code=400, detail="Candidate answer cannot be empty.")
+    
+    return await study_tools_service.evaluate_viva_answer(
+        notebook_id=notebook_id,
+        document_id=req.document_id,
+        question=req.question,
+        student_answer=req.student_answer,
+        target_points=req.target_points,
+        turn_number=req.turn_number or 1
+    )
+
+@router.post(
+    "/{notebook_id}/study/mindmap",
+    response_model=MindMapResponse,
+    summary="Generate interactive concept mind map graph",
+    description="Extracts hierarchical topic trees, formula nodes, and algorithmic relationships from course materials."
+)
+async def generate_concept_mindmap(
+    notebook_id: str,
+    req: MindMapRequest
+):
+    nb = get_notebook(notebook_id)
+    if not nb:
+        raise HTTPException(status_code=404, detail=f"Notebook '{notebook_id}' not found.")
+    
+    return await study_tools_service.generate_concept_mindmap(
+        notebook_id=notebook_id,
+        document_id=req.document_id
     )

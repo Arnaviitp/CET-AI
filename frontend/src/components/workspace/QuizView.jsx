@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   CheckCircle2, 
   XCircle, 
@@ -7,11 +7,14 @@ import {
   Award, 
   ChevronRight, 
   ChevronLeft, 
-  FileText,
-  Sparkles,
-  RefreshCw,
-  Loader2,
-  AlertCircle
+  FileText, 
+  Sparkles, 
+  RefreshCw, 
+  Loader2, 
+  AlertCircle,
+  Clock,
+  Filter,
+  BarChart3
 } from 'lucide-react';
 import { generateDiagnosticQuiz } from '../../services/api';
 
@@ -29,6 +32,42 @@ export default function QuizView({
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
+  // Timed Exam Simulation state
+  const [timerMinutes, setTimerMinutes] = useState(0); // 0 = off, 5, 10, 15
+  const [secondsRemaining, setSecondsRemaining] = useState(0);
+  const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [isExamCompleted, setIsExamCompleted] = useState(false);
+  const [isReviewingMissed, setIsReviewingMissed] = useState(false);
+
+  // Timer countdown hook
+  useEffect(() => {
+    if (!isTimerRunning || secondsRemaining <= 0) return;
+
+    const interval = setInterval(() => {
+      setSecondsRemaining(prev => {
+        if (prev <= 1) {
+          setIsTimerRunning(false);
+          setIsExamCompleted(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [isTimerRunning, secondsRemaining]);
+
+  const handleStartTimer = (mins) => {
+    setTimerMinutes(mins);
+    if (mins > 0) {
+      setSecondsRemaining(mins * 60);
+      setIsTimerRunning(true);
+    } else {
+      setSecondsRemaining(0);
+      setIsTimerRunning(false);
+    }
+    setIsExamCompleted(false);
+  };
+
   const handleGenerate = async (numToGenerate = selectedNumQuestions) => {
     if (!notebookId) return;
     setIsLoading(true);
@@ -40,6 +79,12 @@ export default function QuizView({
         onSaveQuizzes(result.quizzes);
         setSelectedAnswers({});
         setCurrentIndex(0);
+        setIsExamCompleted(false);
+        setIsReviewingMissed(false);
+        if (timerMinutes > 0) {
+          setSecondsRemaining(timerMinutes * 60);
+          setIsTimerRunning(true);
+        }
       }
     } catch (err) {
       setErrorMsg(err.message || "Failed to generate diagnostic quiz.");
@@ -51,28 +96,72 @@ export default function QuizView({
   const handleResetQuiz = () => {
     setSelectedAnswers({});
     setCurrentIndex(0);
+    setIsExamCompleted(false);
+    setIsReviewingMissed(false);
+    if (timerMinutes > 0) {
+      setSecondsRemaining(timerMinutes * 60);
+      setIsTimerRunning(true);
+    }
   };
 
   const safeQuizzes = Array.isArray(quizzes) ? quizzes : [];
-  const currentQuestion = safeQuizzes[currentIndex] || null;
+  
+  // Calculate missed questions for targeted review
+  const missedIndices = safeQuizzes
+    .map((q, idx) => ({ q, idx }))
+    .filter(({ q, idx }) => {
+      const ans = selectedAnswers[idx];
+      return ans !== undefined && ans !== q.correctAnswer;
+    })
+    .map(item => item.idx);
+
+  // Active quiz pool (either all quizzes or only missed)
+  const activeDeck = isReviewingMissed
+    ? safeQuizzes.filter((_, idx) => missedIndices.includes(idx))
+    : safeQuizzes;
+
   const totalQuestions = safeQuizzes.length;
   const answeredCount = Object.keys(selectedAnswers).length;
-  const isCurrentAnswered = currentQuestion && selectedAnswers[currentIndex] !== undefined;
-  const selectedOptionIdx = selectedAnswers[currentIndex];
-  const isCurrentCorrect = isCurrentAnswered && selectedOptionIdx === currentQuestion.correctAnswer;
-
+  
   const correctCount = Object.entries(selectedAnswers).reduce((acc, [qIdx, ansIdx]) => {
     return ansIdx === safeQuizzes[parseInt(qIdx, 10)]?.correctAnswer ? acc + 1 : acc;
   }, 0);
 
   const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+  
+  const currentQuestion = isReviewingMissed
+    ? activeDeck[currentIndex] || null
+    : safeQuizzes[currentIndex] || null;
+
+  // Real question index in global quiz list
+  const realQuestionIndex = isReviewingMissed
+    ? missedIndices[currentIndex] ?? 0
+    : currentIndex;
+
+  const isCurrentAnswered = currentQuestion && selectedAnswers[realQuestionIndex] !== undefined;
+  const selectedOptionIdx = selectedAnswers[realQuestionIndex];
+  const isCurrentCorrect = isCurrentAnswered && selectedOptionIdx === currentQuestion.correctAnswer;
 
   const handleSelectOption = (optIdx) => {
-    if (isCurrentAnswered) return;
-    setSelectedAnswers(prev => ({
-      ...prev,
-      [currentIndex]: optIdx
-    }));
+    if (isCurrentAnswered || isExamCompleted) return;
+    setSelectedAnswers(prev => {
+      const next = {
+        ...prev,
+        [realQuestionIndex]: optIdx
+      };
+      // Check if all answered
+      if (Object.keys(next).length === totalQuestions) {
+        setIsExamCompleted(true);
+        setIsTimerRunning(false);
+      }
+      return next;
+    });
+  };
+
+  const formatTimer = (totalSec) => {
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
   return (
@@ -104,6 +193,36 @@ export default function QuizView({
               </button>
             ))}
           </div>
+
+          {/* Timed Exam Simulation Selector */}
+          <div className="quiz-timer-selector" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(0,0,0,0.04)', padding: '2px 6px', borderRadius: '6px' }}>
+            <span className="text-muted text-xs" style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+              <Clock size={11} /> Exam Timer:
+            </span>
+            {[
+              { label: 'Off', val: 0 },
+              { label: '5m', val: 5 },
+              { label: '10m', val: 10 },
+              { label: '15m', val: 15 }
+            ].map((t) => (
+              <button
+                key={t.val}
+                className={`btn btn-xs ${timerMinutes === t.val ? 'btn-gold' : 'btn-ghost'}`}
+                style={{ fontSize: '0.70rem', padding: '2px 6px' }}
+                onClick={() => handleStartTimer(t.val)}
+                disabled={isLoading}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {isTimerRunning && (
+            <div className={`timer-live-badge ${secondsRemaining < 60 ? 'urgent' : ''}`}>
+              <Clock size={12} className={secondsRemaining < 60 ? 'animate-pulse' : ''} />
+              <span>{formatTimer(secondsRemaining)} remaining</span>
+            </div>
+          )}
         </div>
 
         <div className="toolbar-right" style={{ display: 'flex', gap: '8px' }}>
@@ -165,16 +284,105 @@ export default function QuizView({
       {/* Active Quiz Content */}
       {!isLoading && safeQuizzes.length > 0 && currentQuestion && (
         <>
+          {/* Scorecard Modal / Completion Overview */}
+          {isExamCompleted && (
+            <div className="card quiz-scorecard-card animate-fade-in" style={{ background: 'linear-gradient(135deg, rgba(10, 25, 47, 0.03) 0%, rgba(212, 175, 55, 0.08) 100%)', border: '1px solid rgba(212, 175, 55, 0.35)', padding: '20px', marginBottom: '16px', borderRadius: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ width: '44px', height: '44px', borderRadius: '50%', background: 'rgba(212, 175, 55, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Award size={24} className="text-gold" />
+                  </div>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--color-navy, #0a192f)' }}>
+                      Exam Scorecard &amp; Diagnostic Breakdown
+                    </h3>
+                    <p className="text-muted text-xs" style={{ margin: '2px 0 0 0' }}>
+                      Academic assessment grounded in <strong>{documentTitle || 'Notebook Material'}</strong>
+                    </p>
+                  </div>
+                </div>
+                <span className="badge" style={{ 
+                  padding: '6px 14px', 
+                  fontSize: '0.8rem', 
+                  fontWeight: 700,
+                  background: percentage >= 80 ? 'rgba(16, 185, 129, 0.15)' : percentage >= 60 ? 'rgba(212, 175, 55, 0.2)' : 'rgba(239, 68, 68, 0.15)',
+                  color: percentage >= 80 ? '#059669' : percentage >= 60 ? '#b45309' : '#dc2626',
+                  border: '1px solid currentColor',
+                  borderRadius: '20px'
+                }}>
+                  {percentage >= 80 ? '🌟 IITP Distinction' : percentage >= 60 ? '🎯 IITP Proficient' : '📚 Review Recommended'}
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px', marginBottom: '16px' }}>
+                <div style={{ background: '#fff', border: '1px solid rgba(0,0,0,0.06)', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                  <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 600 }}>Score</span>
+                  <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--color-navy)', marginTop: '2px' }}>{correctCount} / {totalQuestions}</div>
+                </div>
+                <div style={{ background: '#fff', border: '1px solid rgba(0,0,0,0.06)', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                  <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 600 }}>Accuracy</span>
+                  <div style={{ fontSize: '1.4rem', fontWeight: 800, color: percentage >= 70 ? '#059669' : '#b45309', marginTop: '2px' }}>{percentage}%</div>
+                </div>
+                <div style={{ background: '#fff', border: '1px solid rgba(0,0,0,0.06)', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
+                  <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 600 }}>Missed</span>
+                  <div style={{ fontSize: '1.4rem', fontWeight: 800, color: missedIndices.length > 0 ? '#dc2626' : '#059669', marginTop: '2px' }}>{missedIndices.length}</div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                {missedIndices.length > 0 && !isReviewingMissed && (
+                  <button 
+                    className="btn btn-gold btn-sm"
+                    onClick={() => {
+                      setIsReviewingMissed(true);
+                      setCurrentIndex(0);
+                    }}
+                  >
+                    <Filter size={14} />
+                    <span>Drill {missedIndices.length} Missed Question{missedIndices.length > 1 ? 's' : ''}</span>
+                  </button>
+                )}
+                <button className="btn btn-secondary btn-sm" onClick={handleResetQuiz}>
+                  <RotateCcw size={14} />
+                  <span>Retake Full Exam</span>
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => setIsExamCompleted(false)}>
+                  Review Details Below
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Missed Drill Active Banner */}
+          {isReviewingMissed && (
+            <div className="card missed-drill-banner animate-fade-in" style={{ background: '#fffbeb', border: '1px solid #fde68a', padding: '10px 16px', marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#92400e', fontSize: '0.86rem', fontWeight: 600 }}>
+                <Filter size={15} />
+                <span>Focused Practice: Drilling <strong>{missedIndices.length} Missed Question{missedIndices.length > 1 ? 's' : ''}</strong></span>
+              </div>
+              <button 
+                className="btn btn-secondary btn-xs"
+                onClick={() => {
+                  setIsReviewingMissed(false);
+                  setCurrentIndex(0);
+                }}
+              >
+                Return to Full Exam
+              </button>
+            </div>
+          )}
+
           {/* Quiz Progress & Score Top Bar */}
           <div className="quiz-top-bar card">
             <div className="quiz-top-left">
               <span className="quiz-counter-text font-bold">
-                Question {currentIndex + 1} of {totalQuestions}
+                Question {currentIndex + 1} of {activeDeck.length}
+                {isReviewingMissed && <span className="text-muted text-xs font-normal" style={{ marginLeft: '6px' }}>(Drill Mode)</span>}
               </span>
               <div className="quiz-progress-track">
                 <div 
                   className="quiz-progress-bar"
-                  style={{ width: `${((currentIndex + 1) / totalQuestions) * 100}%` }}
+                  style={{ width: `${((currentIndex + 1) / activeDeck.length) * 100}%` }}
                 ></div>
               </div>
             </div>
@@ -186,6 +394,17 @@ export default function QuizView({
                   Score: <strong>{correctCount}</strong>/{answeredCount} ({answeredCount > 0 ? percentage : 0}%)
                 </span>
               </div>
+              {answeredCount > 0 && (
+                <button 
+                  className={`btn btn-xs ${isExamCompleted ? 'btn-gold' : 'btn-secondary'}`}
+                  onClick={() => setIsExamCompleted(prev => !prev)}
+                  title="Toggle exam summary scorecard"
+                  style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+                >
+                  <BarChart3 size={13} />
+                  <span>Scorecard</span>
+                </button>
+              )}
               <button 
                 className="btn btn-ghost btn-sm" 
                 onClick={handleResetQuiz}
@@ -199,24 +418,24 @@ export default function QuizView({
 
           {/* Question Selector Pills */}
           <div className="quiz-nav-pills">
-            {quizzes.map((_, idx) => {
-              const isAnswered = selectedAnswers[idx] !== undefined;
-              const isCorrect = isAnswered && selectedAnswers[idx] === quizzes[idx].correctAnswer;
+            {(isReviewingMissed ? missedIndices : safeQuizzes.map((_, i) => i)).map((targetIdx, displayIdx) => {
+              const isAnswered = selectedAnswers[targetIdx] !== undefined;
+              const isCorrect = isAnswered && selectedAnswers[targetIdx] === safeQuizzes[targetIdx].correctAnswer;
               let statusClass = 'unanswered';
               if (isAnswered) {
                 statusClass = isCorrect ? 'correct' : 'incorrect';
               }
-              if (currentIndex === idx) {
+              if (currentIndex === displayIdx) {
                 statusClass += ' active-pill';
               }
 
               return (
                 <button
-                  key={idx}
+                  key={targetIdx}
                   className={`quiz-pill-btn ${statusClass}`}
-                  onClick={() => setCurrentIndex(idx)}
+                  onClick={() => setCurrentIndex(displayIdx)}
                 >
-                  {idx + 1}
+                  {displayIdx + 1}
                 </button>
               );
             })}
@@ -328,8 +547,8 @@ export default function QuizView({
 
               <button
                 className="btn btn-gold btn-sm"
-                onClick={() => setCurrentIndex(prev => Math.min(prev + 1, totalQuestions - 1))}
-                disabled={currentIndex === totalQuestions - 1}
+                onClick={() => setCurrentIndex(prev => Math.min(prev + 1, activeDeck.length - 1))}
+                disabled={currentIndex === activeDeck.length - 1}
               >
                 <span>Next Question</span>
                 <ChevronRight size={16} />
