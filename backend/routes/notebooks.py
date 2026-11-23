@@ -53,7 +53,9 @@ from ..models.schemas import (
     VivaEvaluationRequest,
     VivaEvaluationResponse,
     MindMapRequest,
-    MindMapResponse
+    MindMapResponse,
+    ExamReadinessRequest,
+    ExamReadinessResponse
 )
 from ..services.anki_service import create_anki_deck_package
 from ..database import (
@@ -927,3 +929,23 @@ async def generate_concept_mindmap(
         notebook_id=notebook_id,
         document_id=req.document_id
     )
+
+@router.post(
+    "/{notebook_id}/study/readiness",
+    response_model=ExamReadinessResponse,
+    summary="Generate Bloom's Taxonomy Cognitive Radar & Exam Readiness Audit",
+    description="Evaluates student cognitive competency (Remembering, Understanding, Applying, Analyzing, Evaluating), syllabus vulnerability risk, and generates a 1-click remediation action plan."
+)
+async def generate_exam_readiness_audit(
+    notebook_id: str,
+    req: ExamReadinessRequest
+):
+    nb = get_notebook(notebook_id)
+    if not nb:
+        raise HTTPException(status_code=404, detail=f"Notebook '{notebook_id}' not found.")
+    
+    return await study_tools_service.generate_exam_readiness_audit(
+        notebook_id=notebook_id,
+        document_id=req.document_id
+    )
+

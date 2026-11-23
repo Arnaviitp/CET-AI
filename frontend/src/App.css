@@ -5348,3 +5348,33 @@ body:has(.workspace-page) {
 .mindmap-node.selected {
   transform: translateY(-2px);
 }
+
+/* =========================================================================
+   Bloom's Cognitive Radar & Exam Readiness Cockpit Styles
+   ========================================================================= */
+.exam-readiness-cockpit {
+  display: flex;
+  flex-direction: column;
+}
+
+.radar-chart-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  filter: drop-shadow(0 4px 12px rgba(10, 25, 47, 0.08));
+}
+
+.radar-chart-wrapper svg {
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.radar-chart-wrapper circle:hover {
+  filter: drop-shadow(0 0 6px var(--color-gold));
+}
+
+.cockpit-content-grid {
+  animation: fadeIn 0.25s ease-in-out;
+}
+

@@ -787,5 +787,24 @@ export async function generateConceptMindMap(notebookId, documentId) {
   return await res.json();
 }
 
+/**
+ * Bloom's Taxonomy Cognitive Radar & Exam Readiness Cockpit
+ */
+export async function fetchExamReadinessAudit(notebookId, documentId) {
+  const res = await fetch(`${API_BASE_URL}/notebooks/${notebookId}/study/readiness`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      document_id: documentId
+    })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to generate exam readiness audit.');
+  }
+  return await res.json();
+}
+
+
 
 

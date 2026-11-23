@@ -9,7 +9,8 @@ import {
   Minimize2,
   BookMarked,
   Award,
-  Network
+  Network,
+  Gauge
 } from 'lucide-react';
 import SummaryView from './SummaryView';
 import QuizView from './QuizView';
@@ -19,6 +20,7 @@ import AudioOverviewView from './AudioOverviewView';
 import BookRecommenderView from '../tools/BookRecommenderView';
 import MockVivaView from './MockVivaView';
 import ConceptMindMapView from './ConceptMindMapView';
+import ExamReadinessView from './ExamReadinessView';
 
 const resolveCourseForNotebook = (nb, doc) => {
   const tag = (nb?.programTag || '').toUpperCase();
@@ -73,6 +75,7 @@ export default function StudyStudioPanel({
     { id: 'summary', label: 'Summary', title: 'Executive Summary & Key Concepts', icon: FileText, count: activeSummary ? '1' : null },
     { id: 'quiz', label: 'Quiz', title: 'Interactive Practice Quizzes', icon: HelpCircle, count: activeQuizzes?.length },
     { id: 'flashcards', label: 'Cards', title: 'Active Recall Flashcards', icon: Layers, count: activeFlashcards?.length },
+    { id: 'readiness', label: 'Readiness', title: 'Bloom Cognitive Radar & Exam Readiness Cockpit', icon: Gauge },
     { id: 'viva', label: 'Viva', title: 'Mock Oral Viva Voce Defense', icon: Award },
     { id: 'mindmap', label: 'Mind Map', title: 'Interactive Concept Knowledge Graph', icon: Network },
     { id: 'guide', label: 'Guide', title: 'Syllabus-Aligned Study Guide', icon: BookOpen, count: activeStudyGuide?.units?.length ? `${activeStudyGuide.units.length}U` : null },
@@ -149,6 +152,16 @@ export default function StudyStudioPanel({
             documentId={currentDocId}
             documentTitle={currentDocTitle}
             onSaveFlashcards={(cardsData) => onUpdateStudyTool?.(notebook?.id, 'flashcards', cardsData, { documentId: currentDocId })}
+          />
+        )}
+
+        {activeTab === 'readiness' && (
+          <ExamReadinessView
+            notebookId={notebook?.id}
+            documentId={currentDocId}
+            documentTitle={currentDocTitle}
+            onCitationClick={onCitationClick}
+            onNavigateTab={(tabName) => setActiveTab(tabName)}
           />
         )}
 

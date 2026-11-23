@@ -330,5 +330,36 @@ class MindMapResponse(BaseModel):
     links: List[MindMapLink] = Field(default_factory=list)
     engine: str = "gemini-flash"
 
+# Exam Readiness Cockpit & Bloom's Cognitive Radar Schemas
+class CognitiveAxisScore(BaseModel):
+    axis: str
+    score: int
+    level: str
+    description: str
+    benchmark: int = 60
+
+class TopicVulnerability(BaseModel):
+    topic: str
+    page: Optional[int] = None
+    mastery_score: int
+    status: str
+    risk_level: str
+    recommendation: str
+
+class ExamReadinessRequest(BaseModel):
+    document_id: Optional[str] = None
+
+class ExamReadinessResponse(BaseModel):
+    notebook_id: str
+    document_id: Optional[str] = None
+    overall_readiness: int
+    predicted_grade: str
+    projected_exam_range: str
+    cognitive_balance_insight: str
+    cognitive_axes: List[CognitiveAxisScore] = Field(default_factory=list)
+    topics: List[TopicVulnerability] = Field(default_factory=list)
+    remediation_steps: List[str] = Field(default_factory=list)
+    engine: str = "gemini-flash"
+
 
 
