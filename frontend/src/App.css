@@ -28,11 +28,12 @@
 }
 
 .top-banner {
-  background: var(--iitp-navy-950);
-  border-bottom: 1px solid rgba(212, 175, 55, 0.2);
-  color: #cbd5e1;
+  background: linear-gradient(90deg, var(--iitp-saffron-500) 0%, #f97316 100%);
+  border-bottom: 1px solid rgba(0, 36, 63, 0.12);
+  color: #0d2a40;
   font-size: 0.775rem;
-  padding: 5px 0;
+  font-weight: 600;
+  padding: 6px 0;
 }
 
 .top-banner-content {
@@ -51,43 +52,65 @@
   white-space: nowrap;
 }
 
+.top-notice-pill {
+  background: #00243f;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.top-helpline-link {
+  color: #00243f;
+  font-weight: 700;
+}
+
+.top-helpline-link:hover {
+  color: #000c1c;
+  text-decoration: underline;
+}
+
 .top-banner-divider {
-  color: rgba(255, 255, 255, 0.2);
+  color: rgba(13, 42, 64, 0.35);
 }
 
 .nep-pill {
-  background: rgba(212, 175, 55, 0.15);
-  color: var(--iitp-gold-400);
-  border: 1px solid rgba(212, 175, 55, 0.35);
-  padding: 1px 7px;
+  background: rgba(255, 255, 255, 0.78);
+  color: #002f54;
+  border: 1px solid rgba(0, 47, 84, 0.22);
+  padding: 1px 8px;
   border-radius: var(--radius-full);
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: 0.68rem;
+  font-weight: 700;
 }
 
 .top-banner-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .top-external-link {
-  color: #cbd5e1;
+  color: #0d2a40;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 0.75rem;
+  gap: 3px;
+  font-size: 0.74rem;
 }
 
 .top-external-link:hover {
-  color: var(--iitp-gold-400);
+  color: #ffffff;
 }
 
 .main-navbar {
-  background: rgba(0, 33, 71, 0.96);
+  background: rgba(0, 47, 84, 0.97);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid rgba(212, 175, 55, 0.25);
+  border-bottom: 2px solid rgba(255, 139, 37, 0.35);
   height: var(--navbar-height);
   display: flex;
   align-items: center;
@@ -299,9 +322,9 @@
 
 .hero-section {
   position: relative;
-  background: radial-gradient(circle at 50% 10%, #06346e 0%, var(--iitp-navy-900) 50%, var(--iitp-navy-950) 100%);
+  background: radial-gradient(circle at 22% 15%, #0a5896 0%, #00487e 38%, #002f54 74%, #00243f 100%);
   color: #ffffff;
-  padding: 70px 0 90px;
+  padding: 64px 0 80px;
   overflow: hidden;
 }
 
@@ -310,9 +333,9 @@
   top: -120px;
   left: 50%;
   transform: translateX(-50%);
-  width: 800px;
-  height: 450px;
-  background: radial-gradient(circle, rgba(212, 175, 55, 0.15) 0%, rgba(0, 33, 71, 0) 70%);
+  width: 860px;
+  height: 480px;
+  background: radial-gradient(circle, rgba(255, 139, 37, 0.2) 0%, rgba(0, 72, 126, 0) 70%);
   pointer-events: none;
 }
 
@@ -364,8 +387,8 @@
 }
 
 .hero-highlight {
-  color: var(--iitp-gold-400);
-  background: linear-gradient(135deg, #fce99f 0%, #d4af37 100%);
+  color: var(--iitp-saffron-400);
+  background: linear-gradient(135deg, #ffd19c 0%, #ff8b25 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -5377,4 +5400,248 @@ body:has(.workspace-page) {
 .cockpit-content-grid {
   animation: fadeIn 0.25s ease-in-out;
 }
+
+/* =========================================================================
+   iitp-cep.in Aligned Hybrid Pillars, Program Filters & Admission Journey
+   ========================================================================= */
+.text-saffron {
+  color: var(--iitp-saffron-500);
+}
+
+.shadow-saffron {
+  box-shadow: 0 8px 26px rgba(255, 139, 37, 0.34);
+}
+
+.badge-saffron {
+  background: rgba(255, 139, 37, 0.18);
+  color: #ffb577;
+  border: 1px solid rgba(255, 139, 37, 0.45);
+}
+
+.hybrid-pillars-section {
+  background: linear-gradient(180deg, #ebfafd 0%, #f8fafc 100%);
+  border-bottom: 1px solid #d6eef6;
+  padding: 36px 0;
+}
+
+.hybrid-pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.hybrid-pillar-card {
+  background: #ffffff;
+  border: 1px solid #d6eef6;
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: 0 4px 14px rgba(0, 72, 126, 0.05);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.hybrid-pillar-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--iitp-saffron-500);
+}
+
+.pillar-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.pillar-badge {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #00487e;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.pillar-title {
+  font-size: 1rem;
+  color: #0d2a40;
+  margin-bottom: 6px;
+}
+
+.pillar-detail {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.programs-header-flex {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.section-sub-left {
+  font-size: 1rem;
+  color: var(--text-secondary);
+  max-width: 650px;
+  margin: 0;
+}
+
+.program-filter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.program-tab-btn {
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--iitp-navy-800);
+  background: #ffffff;
+  border: 1px solid var(--border-medium);
+  transition: all 0.18s ease;
+}
+
+.program-tab-btn:hover {
+  border-color: var(--iitp-saffron-500);
+  color: var(--iitp-saffron-600);
+}
+
+.program-tab-btn.active {
+  background: #00487e;
+  color: #ffffff;
+  border-color: #00487e;
+  box-shadow: 0 4px 12px rgba(0, 72, 126, 0.22);
+}
+
+.prog-badges-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.prog-mode-pill {
+  background: #ebfafd;
+  color: #00487e;
+  border: 1px solid #bce3f0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.prog-intake-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #0d2a40;
+  margin-top: 8px;
+}
+
+.program-footer-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.admission-journey-section {
+  padding: 20px 0 60px;
+}
+
+.admission-journey-box {
+  background: linear-gradient(135deg, #003a66 0%, #00243f 100%);
+  border: 1px solid rgba(255, 139, 37, 0.35);
+  border-radius: var(--radius-xl);
+  padding: 40px;
+  color: #ffffff;
+  box-shadow: 0 18px 40px rgba(0, 36, 63, 0.22);
+}
+
+.admission-journey-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+}
+
+.admission-journey-sub {
+  color: #cbd5e1;
+  font-size: 0.96rem;
+  max-width: 620px;
+}
+
+.admission-journey-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admission-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.admission-step-card {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.admission-step-card:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--iitp-saffron-500);
+}
+
+.admission-step-num {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--iitp-saffron-400);
+  margin-bottom: 6px;
+}
+
+.admission-step-title {
+  color: #ffffff;
+  font-size: 1rem;
+  margin-bottom: 6px;
+}
+
+.admission-step-desc {
+  color: #cbd5e1;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 1024px) {
+  .hybrid-pillars-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admission-steps-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .hybrid-pillars-grid,
+  .admission-steps-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admission-journey-box {
+    padding: 24px 20px;
+  }
+}
+
 

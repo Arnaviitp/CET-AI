@@ -32,14 +32,15 @@ export default function Navbar({ activeRoute, onNavigate, onOpenCreateModal }) {
 
   return (
     <header className="navbar-wrapper">
-      {/* Top Institute Notification Strip */}
+      {/* Top Institute Notification Strip (aligned with iitp-cep.in) */}
       <div className="top-banner">
         <div className="container top-banner-content">
           <div className="top-banner-left">
-            <span className="institute-seal">🏛️</span>
-            <span>Indian Institute of Technology Patna • Centre for Educational Technology</span>
+            <span className="top-notice-pill">ADMISSIONS OPEN</span>
+            <span>IIT Patna Full-Time Hybrid Programs • Spring 2026–27 (240 Seats/Programme)</span>
             <span className="top-banner-divider">|</span>
-            <span className="nep-pill">NEP 2020 Compliant Programs</span>
+            <a href="tel:919021156156" className="top-helpline-link">Helpline: +91 9021156156</a>
+            <span className="nep-pill">NEP 2020 & NCF</span>
           </div>
           <div className="top-banner-right">
             <a 
@@ -48,7 +49,7 @@ export default function Navbar({ activeRoute, onNavigate, onOpenCreateModal }) {
               rel="noreferrer" 
               className="top-external-link"
             >
-              <span>IIT Patna Hybrid Portal</span>
+              <span>iitp-cep.in</span>
               <ExternalLink size={12} />
             </a>
             <span className="top-banner-divider">•</span>
@@ -58,7 +59,27 @@ export default function Navbar({ activeRoute, onNavigate, onOpenCreateModal }) {
               rel="noreferrer" 
               className="top-external-link"
             >
-              <span>UG Portal</span>
+              <span>UG</span>
+              <ExternalLink size={12} />
+            </a>
+            <span className="top-banner-divider">•</span>
+            <a 
+              href="https://cetpgex.iitp.ac.in/" 
+              target="_blank" 
+              rel="noreferrer" 
+              className="top-external-link"
+            >
+              <span>PG</span>
+              <ExternalLink size={12} />
+            </a>
+            <span className="top-banner-divider">•</span>
+            <a 
+              href="https://iitpatna.edutinker.com/" 
+              target="_blank" 
+              rel="noreferrer" 
+              className="top-external-link"
+            >
+              <span>ERP</span>
               <ExternalLink size={12} />
             </a>
             <span className="top-banner-divider">•</span>
@@ -68,7 +89,7 @@ export default function Navbar({ activeRoute, onNavigate, onOpenCreateModal }) {
               rel="noreferrer" 
               className="top-external-link"
             >
-              <span>Moodle LMS</span>
+              <span>Moodle</span>
               <ExternalLink size={12} />
             </a>
           </div>
@@ -96,7 +117,7 @@ export default function Navbar({ activeRoute, onNavigate, onOpenCreateModal }) {
                 <span className="brand-highlight">AI</span>
                 <span className="brand-tag-beta">CAPSTONE</span>
               </div>
-              <span className="brand-subtitle">IIT Patna Academic Learning Assistant</span>
+              <span className="brand-subtitle">IIT Patna Hybrid & CET Study Companion</span>
             </div>
           </div>
 

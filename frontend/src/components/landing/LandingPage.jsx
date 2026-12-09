@@ -10,19 +10,43 @@ import {
   GraduationCap, 
   Search, 
   ChevronRight,
-  BookMarked
+  BookMarked,
+  ExternalLink,
+  Award,
+  PhoneCall,
+  CheckCircle2
 } from 'lucide-react';
-import { CET_PROGRAMS, STUDENT_PERSONAS } from '../../data/cetData';
+import { 
+  CET_INSTITUTION_INFO,
+  CET_PROGRAMS, 
+  CET_HYBRID_PILLARS,
+  CET_ADMISSION_STEPS,
+  STUDENT_PERSONAS 
+} from '../../data/cetData';
 
 export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
   const [quickQueryInput, setQuickQueryInput] = useState('');
+  const [activeProgramTab, setActiveProgramTab] = useState('all');
+
+  const programTabs = [
+    { id: 'all', label: 'All Programs' },
+    { id: 'ug', label: 'UG Programs' },
+    { id: 'integrated', label: 'Integrated Dual' },
+    { id: 'pg', label: 'PG & Master’s' },
+    { id: 'joint', label: 'Joint IIIT Ranchi' },
+    { id: 'doctoral', label: 'Doctoral (PhD)' }
+  ];
+
+  const filteredPrograms = activeProgramTab === 'all'
+    ? CET_PROGRAMS
+    : CET_PROGRAMS.filter((p) => p.category === activeProgramTab);
 
   const sampleQuestions = [
-    "What are the NEP 2020 exit options in BS CSDA?",
-    "Recommend core textbooks for BSc CSDA",
-    "What is the continuous assessment weightage in CET evaluation?",
-    "When are the Autumn 2025 Mid-Semester examinations?",
-    "What is the attendance threshold to avoid exam debarment?"
+    "Are IIT Patna hybrid degrees recognized by MoE and WES?",
+    "What are the NEP 2020 exit options in BS AICS & CSDA?",
+    "Tell me about Joint IIIT Ranchi & IIT Patna MCA and MTech programs",
+    "What is the evaluation scheme and 75% attendance rule?",
+    "Recommend core textbooks for BSc CSDA"
   ];
 
   const handleQuerySubmit = (e) => {
@@ -41,25 +65,24 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
           {/* Top Pill */}
           <div className="hero-pill-badge">
             <span className="pill-dot"></span>
-            <span className="pill-text">IIT Patna Centre for Educational Technology • Academic Capstone</span>
-            <span className="pill-tag">NEP 2020</span>
+            <span className="pill-text">IIT Patna Hybrid & CET Companion • Spring 2026–27 Admissions Open</span>
+            <span className="pill-tag">NEP 2020 & NCF</span>
           </div>
 
           <h1 className="hero-headline">
-            AI-Powered Academic Learning & Study Assistant for <span className="hero-highlight">CET IIT Patna</span>
+            AI-Powered Academic Learning & Study Companion for{' '}
+            <span className="hero-highlight">IIT Patna Hybrid Programs</span>
           </h1>
 
           <p className="hero-subtext">
-            Transform heavy syllabus PDFs, lecture slides, and institutional regulations into an interactive 
-            <strong> AI-powered academic study workspace</strong>. Chat with academic documents, verify exact page citations, 
-            test yourself with diagnostic quizzes, and listen to synthesized audio overviews.
+            Aligned with <strong>iitp-cep.in</strong> &amp; <strong>cet.iitp.ac.in</strong> — explore UG, PG, Doctoral &amp; Joint IIIT Ranchi hybrid degrees, verify institutional policies with clickable citations, and turn syllabus PDFs into interactive quizzes, flashcards, and spoken audio overviews.
           </p>
 
           {/* Quick Grounded Question Bar */}
           <div className="hero-query-box card glass-dark">
             <div className="query-box-header">
-              <Sparkles size={16} className="text-gold" />
-              <span>Ask the Institutional Assistant (Grounded in Verified CET Documents)</span>
+              <Sparkles size={16} className="text-saffron" />
+              <span>Ask the Institutional Assistant (Grounded in Verified iitp-cep.in &amp; CET Records)</span>
             </div>
             <form onSubmit={handleQuerySubmit} className="hero-search-form">
               <div className="search-input-wrapper">
@@ -67,12 +90,12 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
                 <input
                   type="text"
                   className="hero-search-input"
-                  placeholder="e.g., What are the admission criteria and exit options in BS in AI & Cyber Security?"
+                  placeholder="e.g., Are hybrid degrees equivalent to regular degrees, or how do I apply for Spring 2026–27?"
                   value={quickQueryInput}
                   onChange={(e) => setQuickQueryInput(e.target.value)}
                 />
               </div>
-              <button type="submit" className="btn btn-gold btn-md">
+              <button type="submit" className="btn btn-saffron btn-md">
                 <span>Ask CET AI</span>
                 <ArrowRight size={16} />
               </button>
@@ -99,7 +122,7 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
           {/* CTAs */}
           <div className="hero-cta-group">
             <button 
-              className="btn btn-gold btn-lg shadow-gold"
+              className="btn btn-saffron btn-lg shadow-saffron"
               onClick={() => onNavigate('dashboard')}
             >
               <BookOpen size={20} />
@@ -109,7 +132,7 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
               className="btn btn-secondary btn-lg"
               onClick={() => onNavigate('assistant')}
             >
-              <Sparkles size={20} className="text-gold" />
+              <Sparkles size={20} className="text-saffron" />
               <span>Launch Institutional Assistant</span>
             </button>
             <button 
@@ -119,35 +142,191 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
               <Layers size={20} />
               <span>Study Tools</span>
             </button>
-            <button 
+            <a 
+              href={CET_INSTITUTION_INFO.portalUrl}
+              target="_blank"
+              rel="noreferrer"
               className="btn btn-ghost btn-lg text-white"
-              onClick={() => onNavigate('books')}
             >
-              <BookMarked size={20} className="text-gold" />
-              <span>Textbooks</span>
-            </button>
+              <ExternalLink size={18} className="text-saffron" />
+              <span>Official iitp-cep.in</span>
+            </a>
           </div>
 
           {/* Key Metric Strip */}
           <div className="hero-metrics-grid">
             <div className="metric-box">
               <span className="metric-num">100%</span>
-              <span className="metric-label">Deterministic Page Citations</span>
+              <span className="metric-label">Verifiable Source Citations</span>
             </div>
             <div className="metric-divider"></div>
             <div className="metric-box">
-              <span className="metric-num">10+</span>
-              <span className="metric-label">IIT Patna & Joint Degree Programs</span>
+              <span className="metric-num">11+</span>
+              <span className="metric-label">IITP &amp; Joint Degree Tracks</span>
             </div>
             <div className="metric-divider"></div>
             <div className="metric-box">
-              <span className="metric-num">4</span>
-              <span className="metric-label">Active Recall Study Studios</span>
+              <span className="metric-num">MoE &amp; WES</span>
+              <span className="metric-label">Recognized Full-Time Degrees</span>
             </div>
             <div className="metric-divider"></div>
             <div className="metric-box">
-              <span className="metric-num">0</span>
-              <span className="metric-label">Live Server Intrusion Risk</span>
+              <span className="metric-num">335+</span>
+              <span className="metric-label">IIT Patna Hybrid Alumni</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* IIT Patna Hybrid Pillars & Recognition Bar (aligned with iitp-cep.in) */}
+      <section className="hybrid-pillars-section">
+        <div className="container">
+          <div className="hybrid-pillars-grid">
+            {CET_HYBRID_PILLARS.map((pillar, idx) => (
+              <div key={idx} className="hybrid-pillar-card">
+                <div className="pillar-badge-row">
+                  <Award size={15} className="text-saffron" />
+                  <span className="pillar-badge">{pillar.badge}</span>
+                </div>
+                <h3 className="pillar-title">{pillar.title}</h3>
+                <p className="pillar-detail">{pillar.detail}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Program Catalog Preview with Filter Tabs (aligned with iitp-cep.in) */}
+      <section className="programs-section" id="programs">
+        <div className="container">
+          <div className="section-header programs-header-flex">
+            <div>
+              <span className="badge badge-navy">iitp-cep.in Degree Catalog</span>
+              <h2 className="section-title">IIT Patna &amp; Joint IIIT Ranchi Hybrid Programs</h2>
+              <p className="section-sub-left">
+                Full-time hybrid UG, Integrated Dual, Postgraduate, Collaborative IIIT Ranchi, and Doctoral degrees with 240 seats per programme.
+              </p>
+            </div>
+            <div className="program-filter-tabs" role="tablist" aria-label="Filter degree programs">
+              {programTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeProgramTab === tab.id}
+                  className={`program-tab-btn ${activeProgramTab === tab.id ? 'active' : ''}`}
+                  onClick={() => setActiveProgramTab(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="programs-grid">
+            {filteredPrograms.map((prog) => (
+              <div key={prog.id} className="program-card card">
+                <div className="program-header">
+                  <div className="prog-badges-left">
+                    <span className="prog-code-pill">{prog.code}</span>
+                    <span className="prog-mode-pill">{prog.mode}</span>
+                  </div>
+                  <span className="prog-duration">{prog.duration}</span>
+                </div>
+
+                <h3 className="program-name">{prog.name}</h3>
+                <p className="program-degree text-muted">{prog.degree}</p>
+
+                {prog.intake && (
+                  <div className="prog-intake-line">
+                    <CheckCircle2 size={13} className="text-saffron" />
+                    <span>Intake: <strong>{prog.intake}</strong></span>
+                  </div>
+                )}
+
+                <div className="program-focus-tags">
+                  {prog.focusAreas.slice(0, 3).map((f, i) => (
+                    <span key={i} className="focus-pill">{f}</span>
+                  ))}
+                </div>
+
+                <div className="program-nep-box">
+                  <div className="nep-label">
+                    <GraduationCap size={14} className="text-saffron" />
+                    <span>{prog.nepExitOptions.length > 0 ? 'NEP 2020 Exit Certifications:' : 'Eligibility & Delivery:'}</span>
+                  </div>
+                  {prog.nepExitOptions.length > 0 ? (
+                    <ul className="nep-exit-list">
+                      {prog.nepExitOptions.map((opt) => (
+                        <li key={opt.year}>
+                          <strong>Year {opt.year} ({opt.credits} Cr):</strong> {opt.exitAward}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-muted text-sm">{prog.eligibility}</p>
+                  )}
+                </div>
+
+                <div className="program-footer program-footer-actions">
+                  <button 
+                    className="btn btn-secondary btn-sm"
+                    style={{ flex: 1 }}
+                    onClick={() => onSelectQuickQuery(`Explain the eligibility, curriculum, and admission details for ${prog.name}`)}
+                  >
+                    <span>Ask AI</span>
+                    <ArrowRight size={14} />
+                  </button>
+                  {prog.applyUrl && (
+                    <a
+                      href={prog.applyUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-primary btn-sm"
+                    >
+                      <span>Apply Portal</span>
+                      <ExternalLink size={13} />
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 6-Step Admission Process Strip (from iitp-cep.in) */}
+      <section className="admission-journey-section">
+        <div className="container">
+          <div className="admission-journey-box">
+            <div className="admission-journey-header">
+              <div>
+                <span className="badge badge-saffron">Admission Process • iitp-cep.in</span>
+                <h2 className="section-title" style={{ color: '#ffffff' }}>6-Step Online Admission Journey</h2>
+                <p className="admission-journey-sub">
+                  Apply online through the official IIT Patna Hybrid registration portal with dedicated academic advisor support.
+                </p>
+              </div>
+              <div className="admission-journey-actions">
+                <a href={CET_INSTITUTION_INFO.admissionsPortal} target="_blank" rel="noreferrer" className="btn btn-saffron btn-md">
+                  <span>Apply at registrations.iitp-cep.in</span>
+                  <ExternalLink size={15} />
+                </a>
+                <a href="tel:919021156156" className="btn btn-outline-light btn-md">
+                  <PhoneCall size={15} />
+                  <span>{CET_INSTITUTION_INFO.phone}</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="admission-steps-grid">
+              {CET_ADMISSION_STEPS.map((item) => (
+                <div key={item.step} className="admission-step-card">
+                  <span className="admission-step-num">STEP {item.step}</span>
+                  <h4 className="admission-step-title">{item.title}</h4>
+                  <p className="admission-step-desc">{item.desc}</p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -200,13 +379,13 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
               <div className="feature-icon-box bg-emerald-light">
                 <Layers size={26} className="text-success" />
               </div>
-              <h3 className="feature-title">Diagnostic Quiz Generator</h3>
+              <h3 className="feature-title">Diagnostic Quiz &amp; SRS Studios</h3>
               <p className="feature-desc">
-                Turn any syllabus or lecture module into a timed 5-10 question multiple-choice quiz with immediate scoring and per-question rationale citing source sentences.
+                Turn any syllabus or lecture module into timed MCQs, Anki-exportable SRS flashcards, Mock Viva Voce sessions, and interactive Concept Mind Maps.
               </p>
               <div className="feature-tag-row">
                 <span className="badge badge-navy">Active Recall</span>
-                <span className="badge badge-official">Instant Grading</span>
+                <span className="badge badge-official">Bloom's Radar</span>
               </div>
             </div>
 
@@ -217,10 +396,10 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
               </div>
               <h3 className="feature-title">AI Spoken Audio Overview</h3>
               <p className="feature-desc">
-                Synthesizes a 3-minute conversational podcast dialogue of the course material using neural speech synthesis, allowing students to revise during their daily commute.
+                Synthesizes a 3-minute conversational podcast dialogue of the course material with multi-speed playback, allowing learners to revise on the go.
               </p>
               <div className="feature-tag-row">
-                <span className="badge badge-gold">Neural Edge-TTS</span>
+                <span className="badge badge-gold">Audio Briefings</span>
                 <span className="badge badge-navy">Speed Scrubbing</span>
               </div>
             </div>
@@ -232,73 +411,13 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
               </div>
               <h3 className="feature-title">AI Textbook Recommendations</h3>
               <p className="feature-desc">
-                Instant core textbook recommendations curated by Google Gemini for CET degree programs (CSDA, AICS, BBA, MBA, MTech, PhD) with syllabus justifications.
+                Instant core textbook recommendations curated for IIT Patna Hybrid &amp; Joint IIIT Ranchi programs (CSDA, AICS, BBA, MS, MBA, MCA, MTech, PhD).
               </p>
               <div className="feature-tag-row">
-                <span className="badge badge-gold">Gemini 2.5 Flash</span>
+                <span className="badge badge-gold">12+ Programs</span>
                 <span className="badge badge-official">IIT/NIT Curricula</span>
               </div>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Program Catalog Preview */}
-      <section className="programs-section">
-        <div className="container">
-          <div className="section-header">
-            <span className="badge badge-navy">Institutional Knowledge</span>
-            <h2 className="section-title">Official IIT Patna CET Degree Programs</h2>
-            <p className="section-sub">
-              Pre-indexed curriculum handbooks, credit allocations, and flexible NEP 2020 exit milestones.
-            </p>
-          </div>
-
-          <div className="programs-grid">
-            {CET_PROGRAMS.map((prog) => (
-              <div key={prog.id} className="program-card card">
-                <div className="program-header">
-                  <div className="prog-code-pill">{prog.code}</div>
-                  <span className="prog-duration">{prog.duration}</span>
-                </div>
-                <h3 className="program-name">{prog.name}</h3>
-                <p className="program-degree text-muted">{prog.degree}</p>
-
-                <div className="program-focus-tags">
-                  {prog.focusAreas.slice(0, 3).map((f, i) => (
-                    <span key={i} className="focus-pill">{f}</span>
-                  ))}
-                </div>
-
-                <div className="program-nep-box">
-                  <div className="nep-label">
-                    <GraduationCap size={14} className="text-gold" />
-                    <span>NEP 2020 Exit Certifications:</span>
-                  </div>
-                  {prog.nepExitOptions.length > 0 ? (
-                    <ul className="nep-exit-list">
-                      {prog.nepExitOptions.map((opt) => (
-                        <li key={opt.year}>
-                          <strong>Year {opt.year} ({opt.credits} Cr):</strong> {opt.exitAward}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-muted text-sm">Standard Postgraduate Research Degree</p>
-                  )}
-                </div>
-
-                <div className="program-footer">
-                  <button 
-                    className="btn btn-secondary btn-sm btn-block"
-                    onClick={() => onSelectQuickQuery(`Explain the course modules and eligibility for ${prog.name}`)}
-                  >
-                    <span>Ask AI About This Program</span>
-                    <ArrowRight size={14} />
-                  </button>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
       </section>
@@ -308,9 +427,9 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
         <div className="container">
           <div className="section-header text-center">
             <span className="badge badge-gold">User Personas</span>
-            <h2 className="section-title">Tailored for Scholars, Evaluators & Applicants</h2>
+            <h2 className="section-title">Tailored for Scholars, Working Professionals &amp; Applicants</h2>
             <p className="section-sub">
-              How different members of the IIT Patna academic community benefit from the CET AI assistant.
+              How learners across IIT Patna's hybrid undergraduate, postgraduate, and executive cohorts benefit from CET AI.
             </p>
           </div>
 
@@ -345,17 +464,16 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
           <div className="callout-card card glass-dark">
             <div className="callout-content">
               <div className="callout-seal">
-                <GraduationCap size={40} className="text-gold" />
+                <GraduationCap size={40} className="text-saffron" />
               </div>
               <div className="callout-text">
-                <h3 className="callout-title">Academic Capstone Specification & Defense</h3>
+                <h3 className="callout-title">Academic Companion Prototype &amp; Official Portal Alignment</h3>
                 <p className="callout-desc">
-                  CET AI is built as a decoupled companion service to demonstrate modern AI-driven educational technology 
-                  for IIT Patna. It does not alter live databases or replace official Senate decision processes.
+                  CET AI is built as an independent, decoupled study companion aligned with IIT Patna Hybrid Programs (iitp-cep.in) and CET academic regulations. It does not modify live institute servers or replace official Senate notifications.
                 </p>
                 <div className="callout-actions">
                   <button 
-                    className="btn btn-gold"
+                    className="btn btn-saffron"
                     onClick={() => onNavigate('dashboard')}
                   >
                     <span>Explore My Notebooks</span>

@@ -33,6 +33,10 @@ export const CET_PROGRAMS = [
   {
     id: "aics",
     code: "BS-AICS",
+    category: "ug",
+    mode: "Full-Time | Hybrid",
+    intake: "Spring (Dec/Jan) 2027",
+    applyUrl: "https://registrations.iitp-cep.in/BS",
     name: "BS in Artificial Intelligence and Cyber Security",
     degree: "Bachelor of Science (4-Year / Flexible Exit)",
     duration: "4 Years (8 Semesters)",
@@ -43,13 +47,17 @@ export const CET_PROGRAMS = [
       { year: 3, exitAward: "Bachelor of Science in AI & Cyber Security", credits: 120 },
       { year: 4, exitAward: "Bachelor of Science (Honours / Research) in AI & Cyber Security", credits: 160 }
     ],
-    eligibility: "Class XII or equivalent with Mathematics and Physics (minimum 60% aggregate or equivalent CGPA). Valid JEE Main or IIT Patna CET Entrance Test score.",
+    eligibility: "10+2 in Science stream with minimum 60% aggregate. Valid JEE, NEET, CUET, BITSAT, SAT/BMAT, or IITP-SAT score.",
     focusAreas: ["Deep Learning", "Ethical Hacking", "Cryptography", "Autonomous Systems", "Cloud Security"],
     keyCourses: ["CS101 Intro to Programming", "CS201 Data Structures & Algorithms", "AI301 Machine Learning Systems", "CY302 Network Defense & Forensics", "AI401 Generative AI & LLMs"]
   },
   {
     id: "csda",
     code: "BS-CSDA",
+    category: "ug",
+    mode: "Full-Time | Hybrid",
+    intake: "Spring (Dec/Jan) 2027",
+    applyUrl: "https://registrations.iitp-cep.in/BS",
     name: "BS in Computer Science and Data Analytics",
     degree: "Bachelor of Science (4-Year / Flexible Exit)",
     duration: "4 Years (8 Semesters)",
@@ -60,61 +68,197 @@ export const CET_PROGRAMS = [
       { year: 3, exitAward: "Bachelor of Science in CS & Data Analytics", credits: 120 },
       { year: 4, exitAward: "Bachelor of Science (Honours) in CS & Data Analytics", credits: 160 }
     ],
-    eligibility: "Class XII or equivalent with Mathematics. Minimum 60% aggregate. Suitable for both freshers and working professionals seeking data science leadership.",
+    eligibility: "10+2 in Science stream with minimum 60% aggregate. Valid JEE, CUET, BITSAT, SAT/BMAT, or IITP-SAT score.",
     focusAreas: ["Big Data Architecture", "Statistical Machine Learning", "Data Engineering", "Cloud Analytics", "Natural Language Processing"],
     keyCourses: ["DS101 Foundations of Data Science", "CS202 Object Oriented Systems", "DS203 Applied Statistics & Probabilistic Models", "DS304 Big Data Pipelines", "DS405 MLOps & Scalable Systems"]
   },
   {
+    id: "bba",
+    code: "BBA",
+    category: "ug",
+    mode: "Full-Time | Hybrid",
+    intake: "Autumn (June/July) 2027",
+    applyUrl: "https://registrations.iitp-cep.in/BBA",
+    name: "Bachelor of Business Administration (BBA)",
+    degree: "Undergraduate Management Degree (NEP 2020 Modular)",
+    duration: "3 Years (6 Semesters)",
+    credits: 120,
+    nepExitOptions: [
+      { year: 1, exitAward: "UG Certificate in Business Foundations", credits: 40 },
+      { year: 2, exitAward: "UG Diploma in Business Administration", credits: 80 },
+      { year: 3, exitAward: "Bachelor of Business Administration (BBA)", credits: 120 }
+    ],
+    eligibility: "10+2 in any stream with minimum 60% aggregate. Valid CUET/JEE, SAT, or IITP-SAT + virtual interview.",
+    focusAreas: ["Business Analytics", "FinTech", "Digital Marketing", "Operations & Strategy"],
+    keyCourses: ["MG101 Principles of Management", "MG202 Financial Accounting", "MG301 Marketing Analytics", "MG305 Business Strategy"]
+  },
+  {
     id: "bba-mba",
     code: "BBA-MBA",
-    name: "Integrated BBA-MBA & Executive MBA in Generative AI",
-    degree: "Bachelor of Business Administration / Master of Business Administration",
-    duration: "3 to 5 Years",
-    credits: 150,
+    category: "integrated",
+    mode: "Full-Time | Hybrid",
+    intake: "Autumn (June/July) 2027",
+    applyUrl: "https://registrations.iitp-cep.in/BBA-MBA",
+    name: "BBA–MBA (Integrated Dual Degree Programme)",
+    degree: "Integrated Undergraduate + Postgraduate Management",
+    duration: "5 Years",
+    credits: 200,
     nepExitOptions: [
       { year: 3, exitAward: "Bachelor of Business Administration (BBA)", credits: 120 },
       { year: 5, exitAward: "Master of Business Administration (MBA)", credits: 200 }
     ],
-    eligibility: "Class XII in any discipline for BBA. Bachelor's degree (any discipline) with min 50% for Executive MBA programs.",
+    eligibility: "Class XII in any discipline (min 60% aggregate) via national/international entrance or IITP-SAT.",
     focusAreas: ["FinTech", "Strategic Management", "Generative AI in Business", "Product Management", "Marketing Analytics"],
     keyCourses: ["MG101 Principles of Management", "MG202 Financial Accounting", "MG303 AI for Business Decisions", "MG404 Global Supply Chain", "MG505 Tech Leadership"]
   },
   {
-    id: "mtech",
-    code: "MTECH-AI",
-    name: "M.Tech in Artificial Intelligence & Data Science Engineering",
-    degree: "Master of Technology (2-Year)",
-    duration: "2 Years (4 Semesters)",
-    credits: 72,
-    nepExitOptions: [],
-    eligibility: "B.Tech/BE in CSE, ECE, EE, IT or Master's in Mathematics/Statistics/MCA with valid GATE score or IIT Patna CET screening.",
-    focusAreas: ["Computer Vision", "Reinforcement Learning", "Distributed AI", "Trustworthy AI", "Quantum Machine Learning"],
-    keyCourses: ["AI601 Mathematical Foundations of AI", "AI602 Advanced Deep Learning", "AI603 Optimization for ML", "AI701 Master's Thesis Project"]
+    id: "bs-ms",
+    code: "BS-MS",
+    category: "integrated",
+    mode: "Full-Time | Hybrid",
+    intake: "Spring (Dec/Jan) 2027",
+    applyUrl: "https://registrations.iitp-cep.in/BS-MS",
+    name: "BS–MS (Integrated Dual Degree in AICS / CSDA)",
+    degree: "5-Year Integrated Dual Degree",
+    duration: "5 Years (10 Semesters)",
+    credits: 200,
+    nepExitOptions: [
+      { year: 3, exitAward: "Bachelor of Science (B.Sc.)", credits: 120 },
+      { year: 4, exitAward: "Bachelor of Science (Honours)", credits: 160 },
+      { year: 5, exitAward: "Integrated BS–MS Dual Degree", credits: 200 }
+    ],
+    eligibility: "10+2 Science with minimum 60% aggregate via JEE, CUET, BITSAT, SAT/BMAT, or IITP-SAT.",
+    focusAreas: ["Deep Learning Systems", "Data Engineering", "Cyber Defense", "Graduate Research"],
+    keyCourses: ["CS201 Data Structures", "AI301 Machine Learning", "DS301 Big Data", "MS501 Postgraduate Research Thesis"]
   },
   {
     id: "ms",
     code: "MS",
-    name: "Master of Science (MS) & BS-MS Dual Degree",
-    degree: "Master of Science / Integrated BS-MS (Full-Time | Hybrid)",
-    duration: "2 Years (MS) / 5 Years (BS-MS)",
-    credits: 80,
-    nepExitOptions: [],
-    eligibility: "Bachelor's degree in relevant STEM discipline for MS; 10+2 Science (min 60%) for 5-year Integrated BS-MS.",
-    focusAreas: ["Data Science", "AI & Cyber Security", "Research Methodology", "Cloud & Distributed Systems"],
-    keyCourses: ["Pattern Recognition & ML", "Designing Data-Intensive Applications", "Deep Learning Systems", "Graduate Research Thesis"]
-  },
-  {
-    id: "joint-iiitr-mca",
-    code: "MCA (Joint)",
-    name: "Joint IIIT Ranchi & IIT Patna PG Programs (MCA / MTech / MBA)",
-    degree: "Full-Time Collaborative Master's Degree in Hybrid Mode",
+    category: "pg",
+    mode: "Full-Time | Hybrid",
+    intake: "Spring (Dec/Jan) 2027",
+    applyUrl: "https://registrations.iitp-cep.in/MS-Program",
+    name: "Master of Science (MS)",
+    degree: "Postgraduate Research & Industry Degree",
     duration: "2 Years (4 Semesters)",
     credits: 80,
     nepExitOptions: [],
-    eligibility: "Recognized Bachelor's degree meeting IIIT Ranchi & IIT Patna collaborative PG admission criteria. No employer NOC required.",
-    focusAreas: ["Full-Stack & Cloud Engineering", "AI & Data Science", "Enterprise Management", "Superset Placement Support"],
-    keyCourses: ["Advanced Algorithms", "Database System Concepts", "Operating Systems", "Applied AI & Data Analytics"]
+    eligibility: "Relevant Bachelor's degree in STEM / Computer Science / Mathematics / Data Science.",
+    focusAreas: ["Data Science", "AI & Cyber Security", "Distributed Systems", "Applied Research"],
+    keyCourses: ["Pattern Recognition & ML", "Designing Data-Intensive Applications", "Deep Learning Systems", "Graduate Thesis"]
+  },
+  {
+    id: "mba",
+    code: "MBA",
+    category: "pg",
+    mode: "Full-Time | Hybrid",
+    intake: "Spring (Dec/Jan) 2027",
+    applyUrl: "https://registrations.iitp-cep.in/MBA",
+    name: "Master of Business Administration (MBA) & GenAI PM",
+    degree: "Postgraduate Management (2-Year)",
+    duration: "2 Years (4 Semesters)",
+    credits: 80,
+    nepExitOptions: [],
+    eligibility: "Bachelor's degree in any discipline. Designed for working professionals & ambitious freshers; no employer NOC required.",
+    focusAreas: ["Generative AI & Product Management", "Finance & Strategy", "Business Analytics", "Leadership"],
+    keyCourses: ["AI for Business Strategy", "Financial Management", "Product Lifecycle & GenAI", "Capstone Industry Project"]
+  },
+  {
+    id: "mtech",
+    code: "M.Tech",
+    category: "pg",
+    mode: "Full-Time | Hybrid",
+    intake: "Spring (Dec/Jan) 2027",
+    applyUrl: "https://registrations.iitp-cep.in/Mtec",
+    name: "M.Tech. in AI & Data Science Engineering / CSE",
+    degree: "Master of Technology (2-Year)",
+    duration: "2 Years (4 Semesters)",
+    credits: 72,
+    nepExitOptions: [],
+    eligibility: "B.Tech/BE in CSE, ECE, EE, IT or Master's in Mathematics/Statistics/MCA with valid GATE or IIT Patna screening.",
+    focusAreas: ["AI & Data Science Engineering", "Computer Science & Engineering", "Computer Vision", "Distributed AI"],
+    keyCourses: ["AI601 Mathematical Foundations of AI", "AI602 Advanced Deep Learning", "AI603 Optimization for ML", "AI701 Master's Thesis Project"]
+  },
+  {
+    id: "joint-iiitr-mca",
+    code: "MCA · Joint",
+    category: "joint",
+    mode: "Full-Time | Hybrid",
+    intake: "Spring (Dec/Jan) 2027",
+    applyUrl: "https://registrations.iiitranchi.in/MBA",
+    name: "Joint IIIT Ranchi & IIT Patna MCA",
+    degree: "Collaborative 2-Year Full-Time Master's Degree",
+    duration: "2 Years (4 Semesters)",
+    credits: 80,
+    nepExitOptions: [],
+    eligibility: "Recognized Bachelor's degree meeting IIIT Ranchi & IIT Patna collaborative PG criteria. Superset placement support included.",
+    focusAreas: ["Full-Stack Engineering", "Cloud Architecture", "Databases & OS", "Applied AI"],
+    keyCourses: ["Advanced Algorithms", "Database System Concepts", "Operating Systems", "Cloud Native Applications"]
+  },
+  {
+    id: "joint-iiitr-mtech-mba",
+    code: "M.Tech/MBA · Joint",
+    category: "joint",
+    mode: "Full-Time | Hybrid",
+    intake: "Spring / Autumn 2027",
+    applyUrl: "https://registrations.iiitranchi.in/MTech",
+    name: "Joint IIIT Ranchi & IIT Patna M.Tech (AI & DS) & MBA",
+    degree: "Collaborative 2-Year Full-Time Master's Degree",
+    duration: "2 Years (4 Semesters)",
+    credits: 80,
+    nepExitOptions: [],
+    eligibility: "Delivered jointly by IIIT Ranchi & IIT Patna faculty; online proctored exams, optional campus immersion, MoE & WES recognized.",
+    focusAreas: ["AI & Data Science Engineering", "Management & Analytics", "Weekend Live Classes", "Superset Placements"],
+    keyCourses: ["Statistical ML & Big Data", "Distributed AI Systems", "Strategic Operations", "Joint Capstone Project"]
+  },
+  {
+    id: "phd",
+    code: "PhD",
+    category: "doctoral",
+    mode: "Full-Time | Hybrid",
+    intake: "Collaborative Track",
+    applyUrl: "https://registrations.iitp-cep.in/PHD",
+    name: "Doctoral (PhD) Programs — Joint / Single PhD",
+    degree: "In collaboration with Lincoln University College, Malaysia",
+    duration: "3 Years",
+    credits: 90,
+    nepExitOptions: [],
+    eligibility: "Master's degree with qualifying research background as per IIT Patna Doctoral admission regulations.",
+    focusAreas: ["Artificial Intelligence", "Data Science", "Interdisciplinary Research", "Global Collaboration"],
+    keyCourses: ["Research Methodology", "Advanced Literature Seminar", "Doctoral Dissertation & Defense"]
   }
+];
+
+export const CET_HYBRID_PILLARS = [
+  {
+    badge: "MoE & WES",
+    title: "Statutory & Global Recognition",
+    detail: "Institute of National Importance under Ministry of Education (GoI), recognized by WES; degree certificates do not mention Hybrid/Online/Distance."
+  },
+  {
+    badge: "100% Live",
+    title: "Interactive Classes + Recordings",
+    detail: "Live faculty sessions (mostly weekends & select weekday evenings) with recorded lectures and 24×7 IIT Patna e-Library access."
+  },
+  {
+    badge: "Immersion",
+    title: "IIT Patna Campus Immersion",
+    detail: "Experiential hands-on sessions at IIT Patna's Bihta campus with optional hostel accommodation on payment basis."
+  },
+  {
+    badge: "Careers",
+    title: "ePlacement, Superset & Unstop",
+    detail: "Dedicated placement & internship support connecting 335+ alumni and learners with top technology & enterprise recruiters."
+  }
+];
+
+export const CET_ADMISSION_STEPS = [
+  { step: "01", title: "Get Counselling", desc: "Connect with an academic advisor (+91 9021156156) to check eligibility and program fit." },
+  { step: "02", title: "Application Form", desc: "Submit your academic details and program specialization on registrations.iitp-cep.in." },
+  { step: "03", title: "Registration Fee", desc: "Secure your application online with the applicable program registration fee." },
+  { step: "04", title: "Advisor Review", desc: "An academic advisor reviews your profile and guides you through the selection path." },
+  { step: "05", title: "Document Verification", desc: "Upload 10th/12th/UG transcripts and qualifying scorecards digitally for verification." },
+  { step: "06", title: "Confirm Your Seat", desc: "Pay your semester fee upon selection; bonafide certificates available for bank loans." }
 ];
 
 export const CET_EVALUATION_SCHEME = {

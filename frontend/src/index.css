@@ -4,16 +4,22 @@
    ========================================================================== */
 
 :root {
-  /* Brand Identity: Official IIT Patna Navy & Gold */
-  --iitp-navy-950: #000c1c;
-  --iitp-navy-900: #001733;
-  --iitp-navy-800: #002147;
-  /* Primary Brand */
-  --iitp-navy-700: #003366;
-  --iitp-navy-600: #0a4687;
-  --iitp-navy-500: #1a5ca6;
-  --iitp-navy-100: #e8f1fc;
-  --iitp-navy-50: #f0f6ff;
+  /* Brand Identity: Official IIT Patna Hybrid (iitp-cep.in) Navy, Royal Blue, Saffron & Gold */
+  --iitp-navy-950: #00172b;
+  --iitp-navy-900: #00243f;
+  --iitp-navy-800: #002f54;
+  /* Primary Brand (#00487e from iitp-cep.in) */
+  --iitp-navy-700: #00487e;
+  --iitp-navy-600: #0a5896;
+  --iitp-navy-500: #1a6fb5;
+  --iitp-navy-100: #d6eef6;
+  --iitp-navy-50: #ebfafd;
+
+  /* Saffron & Gold Accents (#ff8b25 from iitp-cep.in + academic gold) */
+  --iitp-saffron-600: #e8650f;
+  --iitp-saffron-500: #ff8b25;
+  --iitp-saffron-400: #ffa53a;
+  --iitp-saffron-100: #fff3e6;
 
   --iitp-gold-600: #a8851c;
   --iitp-gold-500: #d4af37;
@@ -62,7 +68,7 @@
   --info-accent: #3b82f6;
 
   /* Font Families */
-  --font-heading: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Montserrat', 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
@@ -191,6 +197,32 @@ button {
   background: linear-gradient(135deg, var(--iitp-gold-300) 0%, var(--iitp-gold-400) 100%);
   transform: translateY(-1px);
   box-shadow: 0 6px 24px rgba(212, 175, 55, 0.45);
+}
+
+.btn-saffron {
+  background: linear-gradient(135deg, var(--iitp-saffron-500) 0%, var(--iitp-saffron-600) 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 6px 20px rgba(255, 139, 37, 0.32);
+}
+
+.btn-saffron:hover {
+  background: linear-gradient(135deg, var(--iitp-saffron-400) 0%, var(--iitp-saffron-500) 100%);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 26px rgba(255, 139, 37, 0.44);
+}
+
+.btn-outline-light {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.btn-outline-light:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border-color: var(--iitp-saffron-400);
 }
 
 .btn-secondary {
