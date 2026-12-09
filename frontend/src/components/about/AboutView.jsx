@@ -14,7 +14,7 @@ export default function AboutView() {
   const architecturalPrinciples = [
     {
       title: "Decoupled Companion Model",
-      desc: "Operates independently alongside the live Joomla website (cet.iitp.ac.in). Zero risk of downtime, security breach, or administrative disruption to IIT Patna's production servers.",
+      desc: "Operates independently alongside the live IIT Patna Hybrid & CET portals (iitp-cep.in & cet.iitp.ac.in). Zero risk of downtime, security breach, or administrative disruption to IIT Patna's production servers.",
       icon: ShieldCheck
     },
     {
@@ -93,15 +93,15 @@ export default function AboutView() {
               <thead>
                 <tr>
                   <th>Dimension</th>
-                  <th>Existing CET Website (cet.iitp.ac.in)</th>
+                  <th>Official IIT Patna Portals (iitp-cep.in / cet.iitp.ac.in)</th>
                   <th>CET AI Capstone Enhancement</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td className="font-bold">Platform Engine</td>
-                  <td>Joomla! 4/5 CMS with Astroid Framework & PHP</td>
-                  <td>Modern React 19 (Vite) + Python FastAPI companion portal</td>
+                  <td className="font-bold">Platform Scope</td>
+                  <td>Multi-portal web ecosystem (iitp-cep.in, cet.iitp.ac.in, EduTinker ERP, Moodle)</td>
+                  <td>Unified React 19 (Vite) + Python FastAPI academic study companion</td>
                 </tr>
                 <tr>
                   <td className="font-bold">User Interaction</td>
@@ -187,11 +187,11 @@ export default function AboutView() {
             This application is an educational software capstone project designed to showcase the integration of Retrieval-Augmented Generation (RAG) and interactive study aids for the Centre for Educational Technology at the Indian Institute of Technology Patna.
           </p>
           <p className="disclaimer-text">
-            All institutional data—including curriculum details for BS in AI & Cyber Security, BS in CS & Data Analytics, Evaluation Schemes, and Academic Calendars—are derived faithfully from publicly accessible documents on <a href={CET_INSTITUTION_INFO.portalUrl} target="_blank" rel="noreferrer" className="text-gold font-bold">cet.iitp.ac.in</a>. This software does not represent an administrative decision system or replace official Senate notifications.
+            All institutional data—including curriculum details for BS in AI & Cyber Security, BS in CS & Data Analytics, Joint IIIT Ranchi & IIT Patna PG degrees, Evaluation Schemes, and Academic Calendars—are derived faithfully from publicly accessible records on <a href={CET_INSTITUTION_INFO.portalUrl} target="_blank" rel="noreferrer" className="text-gold font-bold">iitp-cep.in</a> and <a href={CET_INSTITUTION_INFO.ugPortalUrl} target="_blank" rel="noreferrer" className="text-gold font-bold">cet.iitp.ac.in</a>. This software does not represent an administrative decision system or replace official Senate notifications.
           </p>
           <div className="disclaimer-links">
             <a href={CET_INSTITUTION_INFO.portalUrl} target="_blank" rel="noreferrer" className="btn btn-outline-gold btn-sm">
-              <span>Visit Official IIT Patna CET Website</span>
+              <span>Visit Official IIT Patna Hybrid Portal (iitp-cep.in)</span>
               <ExternalLink size={13} />
             </a>
           </div>

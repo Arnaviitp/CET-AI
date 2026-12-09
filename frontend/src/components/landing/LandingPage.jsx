@@ -136,8 +136,8 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
             </div>
             <div className="metric-divider"></div>
             <div className="metric-box">
-              <span className="metric-num">6+</span>
-              <span className="metric-label">CET Degree & Research Programs</span>
+              <span className="metric-num">10+</span>
+              <span className="metric-label">IIT Patna & Joint Degree Programs</span>
             </div>
             <div className="metric-divider"></div>
             <div className="metric-box">
@@ -160,7 +160,7 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
             <span className="badge badge-gold">The Companion Solution</span>
             <h2 className="section-title">Solving the Passive Information Challenge</h2>
             <p className="section-sub">
-              Rather than manually hunting through static web pages and multi-page PDFs on Joomla, CET AI provides a dynamic, two-way academic workspace.
+              Rather than manually hunting across multiple institutional portals and multi-page curriculum PDFs, CET AI provides a unified, two-way academic workspace.
             </p>
           </div>
 

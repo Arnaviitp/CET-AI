@@ -35,8 +35,10 @@ VALID_CET_COURSES = {
     "Bachelor of Business Administration (BBA)",
     "BBA - MBA (Integrated)",
     "BS - MS in Artificial Intelligence (AICS)",
+    "Master of Science (MS)",
     "Master of Business Administration (MBA)",
     "MBA Gen AI & Project Management",
+    "Master of Computer Applications (MCA) - Joint IIIT Ranchi & IIT Patna",
     "MTech Artificial Intelligence and Data Science Engineering",
     "MTech Computer Science and Engineering",
     "PhD"
@@ -53,7 +55,12 @@ COURSE_ALIASES = {
     "BSC AICS": "BSc Artificial Intelligence and Cyber Security (AICS)",
     "CYBER SECURITY": "BSc Artificial Intelligence and Cyber Security (AICS)",
     "BBA": "Bachelor of Business Administration (BBA)",
+    "MS": "Master of Science (MS)",
+    "MSC": "Master of Science (MS)",
+    "MASTER OF SCIENCE": "Master of Science (MS)",
     "MBA": "Master of Business Administration (MBA)",
+    "MCA": "Master of Computer Applications (MCA) - Joint IIIT Ranchi & IIT Patna",
+    "IIIT RANCHI MCA": "Master of Computer Applications (MCA) - Joint IIIT Ranchi & IIT Patna",
     "BBA-MBA": "BBA - MBA (Integrated)",
     "BBA MBA": "BBA - MBA (Integrated)",
     "INTEGRATED MBA": "BBA - MBA (Integrated)",
@@ -62,6 +69,7 @@ COURSE_ALIASES = {
     "BS MS AICS": "BS - MS in Artificial Intelligence (AICS)",
     "MBA GEN AI": "MBA Gen AI & Project Management",
     "MBA GENAI": "MBA Gen AI & Project Management",
+    "MBA GEN AI & PRODUCT MANAGEMENT": "MBA Gen AI & Project Management",
     "MTECH AI": "MTech Artificial Intelligence and Data Science Engineering",
     "MTECH AIDS": "MTech Artificial Intelligence and Data Science Engineering",
     "MTECH CSE": "MTech Computer Science and Engineering",
@@ -277,6 +285,46 @@ CURATED_COURSE_BOOKS = {
             "author": "David J.C. MacKay",
             "justification_for_course": "Profound interdisciplinary synthesis of Shannon entropy, coding theorems, Monte Carlo sampling, and probabilistic inference for PhD researchers.",
             "difficulty_level": "Advanced"
+        }
+    ],
+    "Master of Science (MS)": [
+        {
+            "title": "Pattern Recognition and Machine Learning",
+            "author": "Christopher M. Bishop",
+            "justification_for_course": "Rigorous probabilistic and Bayesian foundation for MS-level machine learning and data analytics tracks.",
+            "difficulty_level": "Advanced"
+        },
+        {
+            "title": "Designing Data-Intensive Applications",
+            "author": "Martin Kleppmann",
+            "justification_for_course": "Covers scalable distributed storage, stream processing, and reliable system design for postgraduate CS/Data Science.",
+            "difficulty_level": "Intermediate"
+        },
+        {
+            "title": "Deep Learning",
+            "author": "Ian Goodfellow, Yoshua Bengio, Aaron Courville",
+            "justification_for_course": "Core graduate reference for neural architectures, optimization, and representation learning.",
+            "difficulty_level": "Advanced"
+        }
+    ],
+    "Master of Computer Applications (MCA) - Joint IIIT Ranchi & IIT Patna": [
+        {
+            "title": "Introduction to Algorithms (CLRS)",
+            "author": "Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, Clifford Stein",
+            "justification_for_course": "Essential graduate algorithms reference for advanced software engineering and competitive systems design in MCA.",
+            "difficulty_level": "Intermediate"
+        },
+        {
+            "title": "Database System Concepts",
+            "author": "Abraham Silberschatz, Henry F. Korth, S. Sudarshan",
+            "justification_for_course": "Core textbook for relational modeling, query optimization, and transaction concurrency in enterprise applications.",
+            "difficulty_level": "Intermediate"
+        },
+        {
+            "title": "Operating System Concepts",
+            "author": "Abraham Silberschatz, Peter B. Galvin, Greg Gagne",
+            "justification_for_course": "Covers processes, virtual memory, file systems, and concurrency critical for MCA systems coursework.",
+            "difficulty_level": "Intermediate"
         }
     ]
 }

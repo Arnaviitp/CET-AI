@@ -156,7 +156,7 @@ class LLMService:
         headers = {
             "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
             "Content-Type": "application/json",
-            "HTTP-Referer": "https://cet.iitp.ac.in",
+            "HTTP-Referer": "https://iitp-cep.in",
             "X-Title": "CET AI Academic Assistant"
         }
         payload = {
@@ -262,7 +262,7 @@ class LLMService:
         headers = {
             "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
             "Content-Type": "application/json",
-            "HTTP-Referer": "https://cet.iitp.ac.in",
+            "HTTP-Referer": "https://iitp-cep.in",
             "X-Title": "CET AI Academic Assistant"
         }
         payload = {

@@ -1,23 +1,32 @@
 /**
- * IIT Patna Centre for Educational Technology (CET)
+ * IIT Patna Centre for Educational Technology (CET / CEP Hybrid Programs)
  * Official Institutional Knowledge Base & Verified Reference Data
  * 
- * Sources: Public IIT Patna CET portal (cet.iitp.ac.in), Academic Ordinances,
- * and NEP 2020 Degree Program Curriculums.
+ * Sources: Public IIT Patna Hybrid Programs portal (iitp-cep.in),
+ * UG/PG/PhD CET portals (cet.iitp.ac.in, cetpgex.iitp.ac.in, cetphd.iitp.ac.in),
+ * Academic Ordinances, and NEP 2020 Degree Program Curriculums.
  */
 
 export const CET_INSTITUTION_INFO = {
-  name: "Centre for Educational Technology (CET)",
+  name: "Centre for Educational Technology (CET / CEP)",
   institute: "Indian Institute of Technology Patna",
-  address: "IIT Patna Campus, Bihta, Patna - 801106, Bihar, India",
-  portalUrl: "https://cet.iitp.ac.in/",
+  address: "301-A, CET Office, Academics Section, 3rd Floor Admin Block, IIT Patna, Kanpa Road, Bihta, Patna - 801106, Bihar, India",
+  portalUrl: "https://iitp-cep.in/",
+  ugPortalUrl: "https://cet.iitp.ac.in/",
+  pgPortalUrl: "https://cetpgex.iitp.ac.in/",
+  phdPortalUrl: "https://cetphd.iitp.ac.in/",
   admissionsPortal: "https://registrations.iitp-cep.in/",
+  jointAdmissionsPortal: "https://registrations.iiitranchi.in/",
+  erpUrl: "https://iitpatna.edutinker.com/",
+  jointErpUrl: "https://iiitranchi.edutinker.com/",
   lmsUrl: "https://moodle.iitp.ac.in/",
-  email: "cet_office@iitp.ac.in",
-  phone: "+91-6115-233-000",
+  email: "info@iitp-cep.in",
+  secondaryEmail: "contact.resource@iitp.ac.in",
+  phone: "+91 9021156156",
+  whatsapp: "+91 7309550000",
   nepCompliant: true,
-  established: "2015",
-  tagline: "Empowering Next-Gen Learners through Technology-Enabled Higher Education"
+  established: "2023",
+  tagline: "Full-Time UG, PG & Doctoral Degree Programs in Hybrid Mode (NEP 2020 & NCF Aligned)"
 };
 
 export const CET_PROGRAMS = [
@@ -78,9 +87,33 @@ export const CET_PROGRAMS = [
     duration: "2 Years (4 Semesters)",
     credits: 72,
     nepExitOptions: [],
-    eligibility: "B.Tech/BE in CSE, ECE, EE, IT or Master's in Mathematics/Statistics/MCA with valid GATE score or IIT Patna CET Written Test.",
+    eligibility: "B.Tech/BE in CSE, ECE, EE, IT or Master's in Mathematics/Statistics/MCA with valid GATE score or IIT Patna CET screening.",
     focusAreas: ["Computer Vision", "Reinforcement Learning", "Distributed AI", "Trustworthy AI", "Quantum Machine Learning"],
     keyCourses: ["AI601 Mathematical Foundations of AI", "AI602 Advanced Deep Learning", "AI603 Optimization for ML", "AI701 Master's Thesis Project"]
+  },
+  {
+    id: "ms",
+    code: "MS",
+    name: "Master of Science (MS) & BS-MS Dual Degree",
+    degree: "Master of Science / Integrated BS-MS (Full-Time | Hybrid)",
+    duration: "2 Years (MS) / 5 Years (BS-MS)",
+    credits: 80,
+    nepExitOptions: [],
+    eligibility: "Bachelor's degree in relevant STEM discipline for MS; 10+2 Science (min 60%) for 5-year Integrated BS-MS.",
+    focusAreas: ["Data Science", "AI & Cyber Security", "Research Methodology", "Cloud & Distributed Systems"],
+    keyCourses: ["Pattern Recognition & ML", "Designing Data-Intensive Applications", "Deep Learning Systems", "Graduate Research Thesis"]
+  },
+  {
+    id: "joint-iiitr-mca",
+    code: "MCA (Joint)",
+    name: "Joint IIIT Ranchi & IIT Patna PG Programs (MCA / MTech / MBA)",
+    degree: "Full-Time Collaborative Master's Degree in Hybrid Mode",
+    duration: "2 Years (4 Semesters)",
+    credits: 80,
+    nepExitOptions: [],
+    eligibility: "Recognized Bachelor's degree meeting IIIT Ranchi & IIT Patna collaborative PG admission criteria. No employer NOC required.",
+    focusAreas: ["Full-Stack & Cloud Engineering", "AI & Data Science", "Enterprise Management", "Superset Placement Support"],
+    keyCourses: ["Advanced Algorithms", "Database System Concepts", "Operating Systems", "Applied AI & Data Analytics"]
   }
 ];
 

@@ -96,11 +96,12 @@ class Settings:
     CORS_ORIGINS: List[str] = _parsed_cors
     
     # Institutional metadata & disclaimers
-    INSTITUTE_NAME: str = "IIT Patna Centre for Educational Technology (CET)"
-    OFFICIAL_PORTAL: str = "https://cet.iitp.ac.in/"
+    INSTITUTE_NAME: str = "IIT Patna Centre for Educational Technology (CET / CEP)"
+    OFFICIAL_PORTAL: str = "https://iitp-cep.in/"
+    UG_PORTAL: str = "https://cet.iitp.ac.in/"
     DISCLAIMER: str = (
         "CET AI is an independent academic prototype and is not officially endorsed by IIT Patna. "
-        "Information is grounded in verified public records. For official confirmation, please visit https://cet.iitp.ac.in/."
+        "Information is grounded in verified public records. For official confirmation, please visit https://iitp-cep.in/."
     )
 
 settings = Settings()

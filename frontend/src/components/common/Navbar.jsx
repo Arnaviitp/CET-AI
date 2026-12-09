@@ -43,12 +43,22 @@ export default function Navbar({ activeRoute, onNavigate, onOpenCreateModal }) {
           </div>
           <div className="top-banner-right">
             <a 
+              href="https://iitp-cep.in/" 
+              target="_blank" 
+              rel="noreferrer" 
+              className="top-external-link"
+            >
+              <span>IIT Patna Hybrid Portal</span>
+              <ExternalLink size={12} />
+            </a>
+            <span className="top-banner-divider">•</span>
+            <a 
               href="https://cet.iitp.ac.in/" 
               target="_blank" 
               rel="noreferrer" 
               className="top-external-link"
             >
-              <span>Live CET Portal</span>
+              <span>UG Portal</span>
               <ExternalLink size={12} />
             </a>
             <span className="top-banner-divider">•</span>

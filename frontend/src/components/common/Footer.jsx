@@ -45,7 +45,19 @@ export default function Footer({ onNavigate }) {
             <ul className="footer-link-list">
               <li>
                 <a href={CET_INSTITUTION_INFO.portalUrl} target="_blank" rel="noreferrer" className="footer-text-link external">
-                  <span>CET Official Website</span>
+                  <span>IIT Patna Hybrid Portal (iitp-cep.in)</span>
+                  <ExternalLink size={13} />
+                </a>
+              </li>
+              <li>
+                <a href={CET_INSTITUTION_INFO.ugPortalUrl} target="_blank" rel="noreferrer" className="footer-text-link external">
+                  <span>UG CET Academic Portal</span>
+                  <ExternalLink size={13} />
+                </a>
+              </li>
+              <li>
+                <a href={CET_INSTITUTION_INFO.pgPortalUrl} target="_blank" rel="noreferrer" className="footer-text-link external">
+                  <span>PG Academic Portal</span>
                   <ExternalLink size={13} />
                 </a>
               </li>
@@ -62,8 +74,8 @@ export default function Footer({ onNavigate }) {
                 </a>
               </li>
               <li>
-                <a href="https://www.iitp.ac.in/" target="_blank" rel="noreferrer" className="footer-text-link external">
-                  <span>IIT Patna Main Website</span>
+                <a href={CET_INSTITUTION_INFO.erpUrl} target="_blank" rel="noreferrer" className="footer-text-link external">
+                  <span>EduTinker ERP Portal</span>
                   <ExternalLink size={13} />
                 </a>
               </li>
@@ -75,9 +87,10 @@ export default function Footer({ onNavigate }) {
             <h4 className="footer-heading">Contact & Location</h4>
             <address className="footer-address">
               <strong>Indian Institute of Technology Patna</strong><br />
-              Centre for Educational Technology (CET)<br />
-              Bihta, Patna – 801106, Bihar, India<br />
-              Email: <span className="font-mono text-gold">{CET_INSTITUTION_INFO.email}</span>
+              301-A, CET Office, Academics Section<br />
+              3rd Floor Admin Block, Kanpa Road, Bihta, Patna – 801106<br />
+              Email: <span className="font-mono text-gold">{CET_INSTITUTION_INFO.email}</span><br />
+              Helpline: <span className="font-mono text-gold">{CET_INSTITUTION_INFO.phone}</span>
             </address>
             <div className="footer-prototype-alert">
               <Sparkles size={14} className="text-gold" />

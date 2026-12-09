@@ -172,32 +172,32 @@ export default function InstitutionalAssistantView({
     {
       id: 'asst-init',
       sender: 'assistant',
-      text: `Namaste! I am the **IIT Patna Centre for Educational Technology (CET) Academic Assistant**.
+      text: `Namaste! I am the **IIT Patna Centre for Educational Technology (CET / CEP) Academic Assistant**.
 
-I am strictly grounded in verified, publicly available institutional records from [cet.iitp.ac.in](https://cet.iitp.ac.in/):
+I am strictly grounded in verified, publicly available institutional records from [iitp-cep.in](https://iitp-cep.in/) and [cet.iitp.ac.in](https://cet.iitp.ac.in/):
 
-• **Academic Programs**: BS in AI & Cyber Security (AICS), BS in CS & Data Analytics (CSDA), BBA, BBA-MBA, MTech
+• **Full-Time Hybrid Programs**: BBA, BBA-MBA, BS (AICS & CSDA), BS-MS, MS, MBA, MBA in GenAI & PM, M.Tech (AI & DSE / CSE), PhD, plus Joint IIIT Ranchi & IIT Patna PG degrees (MCA, M.Tech, MBA)
 • **NEP 2020 Exit Milestones**: Certificate (40 cr), Diploma (80 cr), B.Sc. (120 cr), B.S. Honours (160 cr)
+• **Degree Equivalence & Recognition**: MoE & WES recognized; degree certificates do not mention Hybrid/Online/Distance
 • **Evaluation Scheme & Grading**: Continuous assessment (40%), End-semester exam (50-60%), Minimum 75% attendance rule (XX Grade)
-• **Admission Eligibility**: 10+2 Science with 60%, JEE Main/CUET/IITP-SAT entrance channels
-• **Academic Calendars**: Autumn and Spring semester schedules
-• **Moodle LMS Guidance**: Public access guidelines (note: this assistant never collects student login credentials)
+• **Admissions & Calendars**: Spring 2026-27 (Dec/Jan 2027) & Autumn (June/July 2027) intakes via registrations.iitp-cep.in
+• **Moodle & EduTinker ERP Guidance**: Public portal links (note: this assistant never collects student login credentials)
 
 How can I assist your academic journey today?`,
       citations: [
+        { 
+          doc_title: "IIT Patna & Joint IIIT Ranchi Hybrid Degree Programs Catalog", 
+          source_url: "https://iitp-cep.in/", 
+          page: 1, 
+          label: "iitp-cep.in Programs, Page 1",
+          retrieval_date: "2026-12-09"
+        },
         { 
           doc_title: "CET Evaluation Scheme & Grading Regulations", 
           source_url: "https://cet.iitp.ac.in/index.php/academics/evaluation-scheme", 
           page: 1, 
           label: "Evaluation Scheme, Page 1",
-          retrieval_date: "2026-10-15"
-        },
-        { 
-          doc_title: "CET Academic Calendar & Semester Schedules", 
-          source_url: "https://cet.iitp.ac.in/index.php/academics/academic-calendar", 
-          page: 1, 
-          label: "Academic Calendar, Page 1",
-          retrieval_date: "2026-10-15"
+          retrieval_date: "2026-12-09"
         }
       ],
       timestamp: '9:00 AM'
@@ -482,7 +482,7 @@ How can I assist your academic journey today?`,
 
             <h1 className="asst-main-title">IIT Patna CET Institutional Academic Assistant</h1>
             <p className="asst-desc">
-              Answers grounded strictly in verified public records from <strong>cet.iitp.ac.in</strong>. Cites verified sources with clickable external links.
+              Answers grounded strictly in verified public records from <strong>iitp-cep.in</strong> and <strong>cet.iitp.ac.in</strong>. Cites verified sources with clickable external links.
             </p>
 
             {/* Prototype Disclaimer Banner */}
@@ -502,7 +502,7 @@ How can I assist your academic journey today?`,
               <span>
                 <strong>Academic Prototype:</strong> Independent capstone project. Not officially endorsed by IIT Patna. For official notices, visit{' '}
                 <a href={CET_INSTITUTION_INFO.portalUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--color-iitp-gold, #d4af37)', textDecoration: 'underline' }}>
-                  cet.iitp.ac.in
+                  iitp-cep.in
                 </a>.
               </span>
             </div>
@@ -515,7 +515,7 @@ How can I assist your academic journey today?`,
               style={{ background: 'var(--color-surface, #ffffff)', cursor: 'pointer', border: '1px solid var(--color-border, #e2e8f0)' }}
             >
               <Database size={13} className="text-gold" />
-              <span>View Indexed Knowledge Base (10 Sources)</span>
+              <span>View Indexed Knowledge Base ({knowledgeCatalog.length || 11} Sources)</span>
             </button>
             <a href={CET_INSTITUTION_INFO.admissionsPortal} target="_blank" rel="noreferrer" className="quick-portal-link">
               <span>Online Registration Portal</span>
@@ -636,7 +636,7 @@ How can I assist your academic journey today?`,
                         </span>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                           {m.citations.map((c, cIdx) => {
-                            const url = c.source_url || 'https://cet.iitp.ac.in/';
+                            const url = c.source_url || 'https://iitp-cep.in/';
                             const label = c.label || c.doc_title || 'CET Portal Record';
                             return (
                               <a 
@@ -774,21 +774,22 @@ How can I assist your academic journey today?`,
               </div>
 
               <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '16px' }}>
-                The assistant answers questions exclusively using verified, lawful public documents retrieved from <strong>cet.iitp.ac.in</strong> and official subdomains. Each document records source URL and retrieval timestamp.
+                The assistant answers questions exclusively using verified, lawful public documents retrieved from <strong>iitp-cep.in</strong>, <strong>cet.iitp.ac.in</strong>, and official IIT Patna subdomains. Each document records its source URL and retrieval timestamp.
               </p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {(knowledgeCatalog.length > 0 ? knowledgeCatalog : [
-                  { page_title: "About CET IIT Patna", category: "About", source_url: "https://cet.iitp.ac.in/index.php/the-institute", retrieval_date: "2026-10-15T09:16:00Z", summary: "Mission, Senate adoption of NEP-2020, commencement of UG programs in July 2023." },
-                  { page_title: "Academic Programs", category: "Programs", source_url: "https://cet.iitp.ac.in/", retrieval_date: "2026-10-15T09:16:00Z", summary: "BS AICS, BS CSDA, BBA, BBA-MBA, MTech, MBA in GenAI, dual degrees." },
-                  { page_title: "Admission Eligibility", category: "Admissions", source_url: "https://cet.iitp.ac.in/index.php/admissions/eligiblity", retrieval_date: "2026-10-15T09:16:00Z", summary: "10+2 Science 60%, JEE/CUET/IITP-SAT entrance requirements." },
-                  { page_title: "Admissions Portal", category: "Admissions", source_url: "https://registrations.iitp-cep.in/", retrieval_date: "2026-10-15T09:16:00Z", summary: "Central registration portal for application form submissions." },
-                  { page_title: "Evaluation Scheme & Regulations", category: "Academics", source_url: "https://cet.iitp.ac.in/index.php/academics/evaluation-scheme", retrieval_date: "2026-10-15T09:16:00Z", summary: "Continuous assessment (40%), proctored end-sem (50-60%), 75% attendance rule, distinction >= 75%." },
-                  { page_title: "Academic Calendar", category: "Calendar", source_url: "https://cet.iitp.ac.in/index.php/academics/academic-calendar", retrieval_date: "2026-10-15T09:16:00Z", summary: "Autumn (August - December) and Spring (January - June) schedules." },
-                  { page_title: "Moodle LMS Guidelines", category: "LMS", source_url: "https://moodle.iitp.ac.in/", retrieval_date: "2026-10-15T09:16:00Z", summary: "Public login instructions. Assistant never collects or handles student passwords." },
-                  { page_title: "Public Announcements", category: "Announcements", source_url: "https://cet.iitp.ac.in/index.php/announcements/technology-club-internship-placement-cell", retrieval_date: "2026-10-15T09:16:00Z", summary: "Technology Club and Placement Cell candidate lists." },
-                  { page_title: "BS AICS Curriculum & NEP Exits", category: "Programs", source_url: "https://cet.iitp.ac.in/", retrieval_date: "2026-10-15T09:16:00Z", summary: "160-credit degree, exit options at 40/80/120/160 credits, MOSS >15% plagiarism zero marks rule." },
-                  { page_title: "BS CSDA Curriculum Handbook", category: "Programs", source_url: "https://cet.iitp.ac.in/", retrieval_date: "2026-10-15T09:16:00Z", summary: "Big data engineering, distributed computing, statistical machine learning core." }
+                  { page_title: "About IIT Patna Hybrid Programs & CET", category: "About CET", source_url: "https://iitp-cep.in/about", retrieval_date: "2026-12-09T12:00:00Z", summary: "IIT Patna Hybrid programs launched in 2023 under NEP-2020 & NCF, campus office, helpline, and official portals." },
+                  { page_title: "IIT Patna & Joint IIIT Ranchi Programs Catalog", category: "Academic Programs", source_url: "https://iitp-cep.in/", retrieval_date: "2026-12-09T12:00:00Z", summary: "BBA, BBA-MBA, BS AICS/CSDA, BS-MS, MS, MBA, MBA GenAI & PM, MTech AI & DS / CSE, PhD, and Joint IIIT Ranchi MCA/MTech/MBA." },
+                  { page_title: "Admission Eligibility", category: "Admissions", source_url: "https://cet.iitp.ac.in/index.php/admissions/eligiblity", retrieval_date: "2026-12-09T12:00:00Z", summary: "10+2 Science 60%, JEE/CUET/IITP-SAT entrance requirements." },
+                  { page_title: "Admissions Portal & 6-Step Process", category: "Admissions", source_url: "https://registrations.iitp-cep.in/", retrieval_date: "2026-12-09T12:00:00Z", summary: "6-step admission workflow and central registration portals (registrations.iitp-cep.in & registrations.iiitranchi.in)." },
+                  { page_title: "Hybrid Degree Recognition & FAQs", category: "Regulations & FAQs", source_url: "https://iitp-cep.in/", retrieval_date: "2026-12-09T12:00:00Z", summary: "MoE & WES recognition, full-time equivalence, weekend live classes, online proctored exams, and no-NOC policy." },
+                  { page_title: "Evaluation Scheme & Regulations", category: "Academics & Evaluation", source_url: "https://cet.iitp.ac.in/index.php/academics/evaluation-scheme", retrieval_date: "2026-12-09T12:00:00Z", summary: "Continuous assessment (40%), proctored end-sem (50-60%), 75% attendance rule, distinction >= 75%." },
+                  { page_title: "Academic Calendar", category: "Academic Calendar", source_url: "https://cet.iitp.ac.in/index.php/academics/academic-calendar", retrieval_date: "2026-12-09T12:00:00Z", summary: "Spring 2026-27 (Dec/Jan 2027) and Autumn (June/July 2027) cohort schedules." },
+                  { page_title: "Moodle & EduTinker ERP Guidelines", category: "Moodle & LMS Instructions", source_url: "https://moodle.iitp.ac.in/", retrieval_date: "2026-12-09T12:00:00Z", summary: "Moodle and EduTinker ERP portal links. Assistant never collects or handles student passwords." },
+                  { page_title: "Placements, Alumni & Announcements", category: "Public Announcements", source_url: "https://iitp-cep.in/alumni", retrieval_date: "2026-12-09T12:00:00Z", summary: "ePlacement Cell / Superset / Unstop support, 335+ alumni, Technology Club." },
+                  { page_title: "BS AICS Curriculum & NEP Exits", category: "Academic Programs", source_url: "https://cet.iitp.ac.in/images/pdf/AICS.pdf", retrieval_date: "2026-12-09T12:00:00Z", summary: "160-credit degree, exit options at 40/80/120/160 credits, MOSS >15% plagiarism zero marks rule." },
+                  { page_title: "BS CSDA Curriculum Handbook", category: "Academic Programs", source_url: "https://cet.iitp.ac.in/images/pdf/CSDA.pdf", retrieval_date: "2026-12-09T12:00:00Z", summary: "Big data engineering, distributed computing, statistical machine learning core." }
                 ]).map((doc, idx) => (
                   <div key={idx} style={{
                     padding: '12px',

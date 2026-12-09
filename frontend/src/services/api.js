@@ -122,10 +122,10 @@ function localFallback(query) {
       text: matched.answer,
       citations: matched.citations.map(c => ({
         doc_title: c.docName,
-        source_url: 'https://cet.iitp.ac.in/',
+        source_url: CET_INSTITUTION_INFO.portalUrl,
         page: c.page,
         label: c.label,
-        retrieval_date: '2026-10-15'
+        retrieval_date: '2026-12-09'
       })),
       verified: true,
       engine: 'local-offline-dataset'
@@ -133,14 +133,14 @@ function localFallback(query) {
   }
 
   return {
-    text: `Based on verified public records at the **IIT Patna Centre for Educational Technology**:\n\nRegarding "${query}", please consult the official CET portal at [cet.iitp.ac.in](${CET_INSTITUTION_INFO.portalUrl}) or contact the office at \`${CET_INSTITUTION_INFO.email}\`.\n\n*Disclaimer: CET AI is an independent academic prototype and is not officially endorsed by IIT Patna.*`,
+    text: `Based on verified public records at the **IIT Patna Centre for Educational Technology**:\n\nRegarding "${query}", please consult the official IIT Patna Hybrid Programs portal at [iitp-cep.in](${CET_INSTITUTION_INFO.portalUrl}) (or UG portal [cet.iitp.ac.in](${CET_INSTITUTION_INFO.ugPortalUrl})) or contact \`${CET_INSTITUTION_INFO.email}\`.\n\n*Disclaimer: CET AI is an independent academic prototype and is not officially endorsed by IIT Patna.*`,
     citations: [
       {
-        doc_title: "IIT Patna CET Portal",
-        source_url: "https://cet.iitp.ac.in/",
+        doc_title: "IIT Patna Hybrid & CET Portal",
+        source_url: CET_INSTITUTION_INFO.portalUrl,
         page: 1,
-        label: "Official CET Portal",
-        retrieval_date: "2026-10-15"
+        label: "Official iitp-cep.in Portal",
+        retrieval_date: "2026-12-09"
       }
     ],
     verified: false,
