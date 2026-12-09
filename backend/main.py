@@ -13,11 +13,14 @@ It sets up:
 """
 
 import logging
+import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, status
+from pathlib import Path
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
+from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .database import init_db
@@ -91,19 +94,44 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         }
     )
 
-@app.get("/", summary="API Root", tags=["Institutional Knowledge & Health"])
-async def root():
-    return {
-        "project": settings.PROJECT_NAME,
-        "version": settings.VERSION,
-        "institution": settings.INSTITUTE_NAME,
-        "official_reference": settings.OFFICIAL_PORTAL,
-        "documentation": "/docs",
-        "health_check": "/api/health",
-        "knowledge_catalog": "/api/knowledge",
-        "chat_endpoint": "/api/chat",
-        "disclaimer": settings.DISCLAIMER
-    }
+FRONTEND_DIST_DIR = (settings.BASE_DIR.parent / "frontend" / "dist").resolve()
+FRONTEND_INDEX_FILE = FRONTEND_DIST_DIR / "index.html"
+SERVE_FRONTEND = (
+    os.getenv("SERVE_FRONTEND", "").lower() == "true"
+    or settings.ENVIRONMENT.lower() == "production"
+) and FRONTEND_INDEX_FILE.is_file()
+
+if SERVE_FRONTEND:
+    assets_dir = FRONTEND_DIST_DIR / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    @app.get("/", include_in_schema=False)
+    async def serve_spa_root():
+        return FileResponse(FRONTEND_INDEX_FILE)
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_spa_fallback(full_path: str):
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+        candidate = (FRONTEND_DIST_DIR / full_path).resolve()
+        if candidate.is_file() and candidate.is_relative_to(FRONTEND_DIST_DIR):
+            return FileResponse(candidate)
+        return FileResponse(FRONTEND_INDEX_FILE)
+else:
+    @app.get("/", summary="API Root", tags=["Institutional Knowledge & Health"])
+    async def root():
+        return {
+            "project": settings.PROJECT_NAME,
+            "version": settings.VERSION,
+            "institution": settings.INSTITUTE_NAME,
+            "official_reference": settings.OFFICIAL_PORTAL,
+            "documentation": "/docs",
+            "health_check": "/api/health",
+            "knowledge_catalog": "/api/knowledge",
+            "chat_endpoint": "/api/chat",
+            "disclaimer": settings.DISCLAIMER
+        }
 
 if __name__ == "__main__":
     import uvicorn

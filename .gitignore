@@ -48,6 +48,8 @@ FINAL_REPORT_REVIEW.md
 
 # Scratch and text dumps
 *.txt
+!requirements.txt
+!backend/requirements.txt
 
 # OS & Editor
 .DS_Store

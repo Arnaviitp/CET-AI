@@ -18,8 +18,11 @@
 
 import { CET_KNOWLEDGE_QA, CET_INSTITUTION_INFO } from '../data/cetData';
 
-// Relative path uses Vite proxy; fallback to direct port 8000
-const API_BASE_URL = '/api';
+// Uses VITE_API_URL in split deployments; defaults to relative '/api' for Vite proxy and same-origin deployments
+const API_ORIGIN = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const API_BASE_URL = API_ORIGIN
+  ? (API_ORIGIN.endsWith('/api') ? API_ORIGIN : `${API_ORIGIN}/api`)
+  : '/api';
 
 /**
  * Sends a query to the CET AI Chatbot backend.

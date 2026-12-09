@@ -4,14 +4,16 @@ from typing import List
 
 # Base paths
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
-UPLOADS_DIR = BASE_DIR / "uploads"
+DATA_DIR = Path(os.getenv("DATA_DIR", str(BASE_DIR / "data")))
+UPLOADS_DIR = Path(os.getenv("UPLOADS_DIR", str(BASE_DIR / "uploads")))
 STATIC_DIR = BASE_DIR / "static"
+DATABASE_FILE_PATH = Path(os.getenv("DATABASE_FILE", str(BASE_DIR / "cet_ai.db")))
 
-# Ensure data and upload directories exist
+# Ensure data, upload, and database parent directories exist
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
+DATABASE_FILE_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 def _load_env_file():
     env_path = BASE_DIR / ".env"
@@ -66,11 +68,12 @@ class Settings:
     MIN_QUERY_LENGTH: int = 1
     
     # File locations
+    BASE_DIR: Path = BASE_DIR
     DATA_DIR: Path = DATA_DIR
     UPLOADS_DIR: Path = UPLOADS_DIR
     STATIC_DIR: Path = STATIC_DIR
     KNOWLEDGE_BASE_FILE: Path = DATA_DIR / "cet_knowledge.json"
-    DATABASE_FILE: Path = BASE_DIR / "cet_ai.db"
+    DATABASE_FILE: Path = DATABASE_FILE_PATH
     
     # CORS - explicit origins (never wildcard '*' with allow_credentials=True)
     _default_cors = [
@@ -82,10 +85,15 @@ class Settings:
         "http://127.0.0.1:8000"
     ]
     _env_cors = os.getenv("CORS_ORIGINS", "")
-    CORS_ORIGINS: List[str] = (
-        [origin.strip() for origin in _env_cors.split(",") if origin.strip() and origin.strip() != "*"]
-        if _env_cors else _default_cors
+    _parsed_cors = (
+        [origin.strip().rstrip("/") for origin in _env_cors.split(",") if origin.strip() and origin.strip() != "*"]
+        if _env_cors else list(_default_cors)
     )
+    for _extra_origin_var in ("FRONTEND_URL", "RENDER_EXTERNAL_URL"):
+        _extra_origin = os.getenv(_extra_origin_var, "").strip().rstrip("/")
+        if _extra_origin and _extra_origin != "*" and _extra_origin not in _parsed_cors:
+            _parsed_cors.append(_extra_origin)
+    CORS_ORIGINS: List[str] = _parsed_cors
     
     # Institutional metadata & disclaimers
     INSTITUTE_NAME: str = "IIT Patna Centre for Educational Technology (CET)"
