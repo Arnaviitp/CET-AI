@@ -47,6 +47,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -60,6 +61,7 @@
   letter-spacing: 0.5px;
   padding: 2px 7px;
   border-radius: 4px;
+  flex-shrink: 0;
 }
 
 .top-helpline-link {
@@ -351,13 +353,23 @@
 .hero-pill-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 6px 16px;
+  padding: 8px 16px;
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(212, 175, 55, 0.35);
+  border: 1px solid rgba(255, 139, 37, 0.45);
   border-radius: var(--radius-full);
   font-size: 0.825rem;
   margin-bottom: 24px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+.pill-text {
+  white-space: normal;
+  line-height: 1.35;
 }
 
 .pill-dot {
@@ -476,6 +488,8 @@
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .prompt-chip {
@@ -483,11 +497,15 @@
   border: 1px solid rgba(255, 255, 255, 0.15);
   color: #e2e8f0;
   font-size: 0.775rem;
-  padding: 5px 10px;
+  padding: 6px 12px;
   border-radius: var(--radius-full);
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.35;
   transition: all 0.18s ease;
 }
 
@@ -5418,40 +5436,42 @@ body:has(.workspace-page) {
   border: 1px solid rgba(255, 139, 37, 0.45);
 }
 
-.hybrid-pillars-section {
+.hybrid-advantages-section {
   background: linear-gradient(180deg, #ebfafd 0%, #f8fafc 100%);
   border-bottom: 1px solid #d6eef6;
   padding: 36px 0;
 }
 
-.hybrid-pillars-grid {
+.hybrid-advantages-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
 }
 
-.hybrid-pillar-card {
+.hybrid-advantage-card {
   background: #ffffff;
   border: 1px solid #d6eef6;
   border-radius: var(--radius-lg);
-  padding: 18px 20px;
+  padding: 20px;
   box-shadow: 0 4px 14px rgba(0, 72, 126, 0.05);
   transition: transform 0.2s ease, border-color 0.2s ease;
+  min-width: 0;
+  white-space: normal;
 }
 
-.hybrid-pillar-card:hover {
+.hybrid-advantage-card:hover {
   transform: translateY(-2px);
   border-color: var(--iitp-saffron-500);
 }
 
-.pillar-badge-row {
+.advantage-badge-row {
   display: flex;
   align-items: center;
   gap: 6px;
   margin-bottom: 8px;
 }
 
-.pillar-badge {
+.advantage-tag {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 700;
@@ -5460,16 +5480,20 @@ body:has(.workspace-page) {
   letter-spacing: 0.4px;
 }
 
-.pillar-title {
+.advantage-title {
   font-size: 1rem;
   color: #0d2a40;
   margin-bottom: 6px;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
-.pillar-detail {
-  font-size: 0.84rem;
+.advantage-detail {
+  font-size: 0.85rem;
   color: var(--text-secondary);
-  line-height: 1.5;
+  line-height: 1.55;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .programs-header-flex {
@@ -5624,7 +5648,7 @@ body:has(.workspace-page) {
 }
 
 @media (max-width: 1024px) {
-  .hybrid-pillars-grid {
+  .hybrid-advantages-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -5634,13 +5658,23 @@ body:has(.workspace-page) {
 }
 
 @media (max-width: 640px) {
-  .hybrid-pillars-grid,
+  .hybrid-advantages-grid,
   .admission-steps-grid {
     grid-template-columns: 1fr;
   }
 
   .admission-journey-box {
     padding: 24px 20px;
+  }
+
+  .hero-pill-badge {
+    border-radius: var(--radius-lg);
+    padding: 8px 12px;
+    font-size: 0.78rem;
+  }
+
+  .prompt-chip {
+    border-radius: var(--radius-md);
   }
 }
 

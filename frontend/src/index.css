@@ -258,6 +258,22 @@ button {
   color: var(--iitp-navy-900);
 }
 
+.text-white {
+  color: #ffffff !important;
+}
+
+.btn-ghost.text-white {
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.btn-ghost.text-white:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: var(--iitp-saffron-400);
+  color: #ffffff !important;
+}
+
 .btn-xs {
   padding: 4px 8px;
   font-size: 0.75rem;
@@ -277,19 +293,15 @@ button {
   border-radius: var(--radius-lg);
 }
 
-/* Badges, Pills & Chips (Universally protected from vertical wrapping/deformation) */
+/* Badges, Pills & Chips (only short leaf badge/pill elements) */
 .badge,
 .difficulty-badge,
 .verified-course-pill,
 .suggestion-pill-btn,
 .nep-pill,
 .nep-badge,
-.hero-badge-pill,
-.prompt-chip,
-.curated-chip,
 .course-chip-btn,
-[class*="-badge"],
-[class*="-pill"] {
+[class$="-pill"] {
   white-space: nowrap !important;
 }
 

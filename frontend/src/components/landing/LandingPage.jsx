@@ -136,7 +136,7 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
               <span>Launch Institutional Assistant</span>
             </button>
             <button 
-              className="btn btn-ghost btn-lg text-white"
+              className="btn btn-outline-light btn-lg"
               onClick={() => onNavigate('tools')}
             >
               <Layers size={20} />
@@ -146,7 +146,7 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
               href={CET_INSTITUTION_INFO.portalUrl}
               target="_blank"
               rel="noreferrer"
-              className="btn btn-ghost btn-lg text-white"
+              className="btn btn-outline-light btn-lg"
             >
               <ExternalLink size={18} className="text-saffron" />
               <span>Official iitp-cep.in</span>
@@ -178,18 +178,18 @@ export default function LandingPage({ onNavigate, onSelectQuickQuery }) {
         </div>
       </section>
 
-      {/* IIT Patna Hybrid Pillars & Recognition Bar (aligned with iitp-cep.in) */}
-      <section className="hybrid-pillars-section">
+      {/* IIT Patna Hybrid Advantages & Recognition Bar (aligned with iitp-cep.in) */}
+      <section className="hybrid-advantages-section">
         <div className="container">
-          <div className="hybrid-pillars-grid">
-            {CET_HYBRID_PILLARS.map((pillar, idx) => (
-              <div key={idx} className="hybrid-pillar-card">
-                <div className="pillar-badge-row">
+          <div className="hybrid-advantages-grid">
+            {CET_HYBRID_PILLARS.map((item, idx) => (
+              <div key={idx} className="hybrid-advantage-card">
+                <div className="advantage-badge-row">
                   <Award size={15} className="text-saffron" />
-                  <span className="pillar-badge">{pillar.badge}</span>
+                  <span className="advantage-tag">{item.badge}</span>
                 </div>
-                <h3 className="pillar-title">{pillar.title}</h3>
-                <p className="pillar-detail">{pillar.detail}</p>
+                <h3 className="advantage-title">{item.title}</h3>
+                <p className="advantage-detail">{item.detail}</p>
               </div>
             ))}
           </div>
