@@ -128,15 +128,17 @@ export default function QuizView({
   }, 0);
 
   const percentage = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+  const liveAccuracy = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
+  const safeIndex = Math.min(currentIndex, Math.max(0, activeDeck.length - 1));
   
   const currentQuestion = isReviewingMissed
-    ? activeDeck[currentIndex] || null
-    : safeQuizzes[currentIndex] || null;
+    ? activeDeck[safeIndex] || null
+    : safeQuizzes[safeIndex] || null;
 
   // Real question index in global quiz list
   const realQuestionIndex = isReviewingMissed
-    ? missedIndices[currentIndex] ?? 0
-    : currentIndex;
+    ? missedIndices[safeIndex] ?? 0
+    : safeIndex;
 
   const isCurrentAnswered = currentQuestion && selectedAnswers[realQuestionIndex] !== undefined;
   const selectedOptionIdx = selectedAnswers[realQuestionIndex];
@@ -376,13 +378,13 @@ export default function QuizView({
           <div className="quiz-top-bar card">
             <div className="quiz-top-left">
               <span className="quiz-counter-text font-bold">
-                Question {currentIndex + 1} of {activeDeck.length}
+                Question {safeIndex + 1} of {activeDeck.length}
                 {isReviewingMissed && <span className="text-muted text-xs font-normal" style={{ marginLeft: '6px' }}>(Drill Mode)</span>}
               </span>
               <div className="quiz-progress-track">
                 <div 
                   className="quiz-progress-bar"
-                  style={{ width: `${((currentIndex + 1) / activeDeck.length) * 100}%` }}
+                  style={{ width: `${((safeIndex + 1) / activeDeck.length) * 100}%` }}
                 ></div>
               </div>
             </div>
@@ -391,7 +393,7 @@ export default function QuizView({
               <div className="score-badge">
                 <Award size={15} className="text-gold" />
                 <span className="font-mono">
-                  Score: <strong>{correctCount}</strong>/{answeredCount} ({answeredCount > 0 ? percentage : 0}%)
+                  Score: <strong>{correctCount}</strong>/{answeredCount} ({liveAccuracy}%)
                 </span>
               </div>
               {answeredCount > 0 && (
@@ -425,7 +427,7 @@ export default function QuizView({
               if (isAnswered) {
                 statusClass = isCorrect ? 'correct' : 'incorrect';
               }
-              if (currentIndex === displayIdx) {
+              if (safeIndex === displayIdx) {
                 statusClass += ' active-pill';
               }
 
@@ -534,8 +536,8 @@ export default function QuizView({
             <div className="quiz-card-footer">
               <button
                 className="btn btn-secondary btn-sm"
-                onClick={() => setCurrentIndex(prev => Math.max(prev - 1, 0))}
-                disabled={currentIndex === 0}
+                onClick={() => setCurrentIndex(prev => Math.max(Math.min(prev, activeDeck.length - 1) - 1, 0))}
+                disabled={safeIndex === 0}
               >
                 <ChevronLeft size={16} />
                 <span>Previous</span>
@@ -548,7 +550,7 @@ export default function QuizView({
               <button
                 className="btn btn-gold btn-sm"
                 onClick={() => setCurrentIndex(prev => Math.min(prev + 1, activeDeck.length - 1))}
-                disabled={currentIndex === activeDeck.length - 1}
+                disabled={safeIndex >= activeDeck.length - 1}
               >
                 <span>Next Question</span>
                 <ChevronRight size={16} />

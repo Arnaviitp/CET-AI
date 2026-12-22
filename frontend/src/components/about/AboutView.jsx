@@ -121,7 +121,7 @@ export default function AboutView() {
                 <tr>
                   <td className="font-bold">Accessibility</td>
                   <td>Visual text and downloadable PDFs only</td>
-                  <td>Edge-TTS Audio Overview podcast synthesis</td>
+                  <td>Web Speech API Audio Overview podcast synthesis</td>
                 </tr>
                 <tr>
                   <td className="font-bold">Branding & Identity</td>

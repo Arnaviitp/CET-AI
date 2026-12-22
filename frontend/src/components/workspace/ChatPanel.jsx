@@ -50,6 +50,9 @@ export default function ChatPanel({
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
     };
   }, []);
 
@@ -401,22 +404,7 @@ export default function ChatPanel({
       {/* Messages Scroll Area */}
       <div className="chat-messages-area">
         {(() => {
-          const rawHistory = notebook?.chatHistory || [];
-          const visibleMessages = (!activeDocument?.isInstitutional)
-            ? rawHistory.filter(msg => {
-                if (msg.citations && msg.citations.length > 0) {
-                  const hasInst = msg.citations.some(c =>
-                    (c.docName && /curriculum|aics|csda/i.test(c.docName)) ||
-                    (c.label && /curriculum|aics|csda/i.test(c.label))
-                  );
-                  if (hasInst) return false;
-                }
-                if (msg.text && /plagiarism|NEP 2020|AICS|CSDA|continuous internal assessment/i.test(msg.text)) {
-                  return false;
-                }
-                return true;
-              })
-            : rawHistory;
+          const visibleMessages = notebook?.chatHistory || [];
 
           if (visibleMessages.length === 0) {
             return (

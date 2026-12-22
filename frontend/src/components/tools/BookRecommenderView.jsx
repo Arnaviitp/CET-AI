@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   BookOpen, 
   Sparkles, 
@@ -38,6 +38,10 @@ export default function BookRecommenderView({
   const [copiedIndex, setCopiedIndex] = useState(null);
   const [copiedAll, setCopiedAll] = useState(false);
   const [activeEngine, setActiveEngine] = useState('gemini-2.5-flash');
+  const onSaveRef = useRef(onSaveToNotebook);
+  useEffect(() => {
+    onSaveRef.current = onSaveToNotebook;
+  }, [onSaveToNotebook]);
 
   const popularChips = [
     { label: 'BSc CSDA', value: 'CSDA' },
@@ -65,9 +69,10 @@ export default function BookRecommenderView({
     return () => { isMounted = false; };
   }, []);
 
-  // Fetch recommendations for course
-  const handleGetRecommendations = useCallback(async (courseToQuery) => {
-    const courseQuery = (courseToQuery || selectedCourse || customCourseInput).trim();
+  // Fetch recommendations for an explicit course string
+  const handleGetRecommendations = useCallback(async (courseToQuery, options = {}) => {
+    const { saveToNotebook = true } = options;
+    const courseQuery = (courseToQuery || '').trim();
     if (!courseQuery) return;
 
     setLoading(true);
@@ -81,9 +86,9 @@ export default function BookRecommenderView({
         setActiveEngine(res.source || 'gemini-2.5-flash');
         setErrorMessage(null);
 
-        // Notify parent if save callback exists
-        if (onSaveToNotebook && res.data) {
-          onSaveToNotebook({
+        // Notify parent only on explicit fetch/regeneration to avoid loops
+        if (saveToNotebook && onSaveRef.current && res.data) {
+          onSaveRef.current({
             course: res.course,
             books: res.data,
             source: res.source
@@ -100,24 +105,26 @@ export default function BookRecommenderView({
     } finally {
       setLoading(false);
     }
-  }, [selectedCourse, customCourseInput, notebookId, onSaveToNotebook]);
+  }, [notebookId]);
 
-  // Initial load
+  // Initial load / sync when notebookId or initialCourse changes (never on keystroke or inline callback identity change)
   useEffect(() => {
-    // If notebookId is present, check if cached recommendations exist
     let isMounted = true;
+    const targetCourse = initialCourse || 'CSDA';
+
     async function checkSavedOrFetch() {
       if (notebookId) {
         const saved = await fetchNotebookBookRecommendations(notebookId);
         if (isMounted && saved?.status === 'success' && saved?.content?.books) {
           setRecommendations(saved.content.books);
-          setResolvedCourse(saved.content.course || initialCourse);
+          setResolvedCourse(saved.content.course || targetCourse);
           setActiveEngine(saved.content.source || 'saved-notebook-artifact');
+          setErrorMessage(null);
           return;
         }
       }
-      if (isMounted && initialCourse) {
-        handleGetRecommendations(initialCourse);
+      if (isMounted && targetCourse) {
+        handleGetRecommendations(targetCourse, { saveToNotebook: false });
       }
     }
     checkSavedOrFetch();
@@ -127,18 +134,18 @@ export default function BookRecommenderView({
   const handleChipClick = (val) => {
     setSelectedCourse(val);
     setCustomCourseInput('');
-    handleGetRecommendations(val);
+    handleGetRecommendations(val, { saveToNotebook: true });
   };
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
     const query = customCourseInput.trim() || selectedCourse;
-    handleGetRecommendations(query);
+    handleGetRecommendations(query, { saveToNotebook: true });
   };
 
   const copyBookDetails = (book, idx) => {
     const text = `📖 ${book.title}\n✍️ Author: ${book.author}\n📊 Difficulty: ${book.difficulty_level}\n💡 Curricular Justification: ${book.justification_for_course}\n🏛️ Course: ${resolvedCourse} | IIT Patna CET`;
-    navigator.clipboard.writeText(text);
+    navigator.clipboard?.writeText(text);
     setCopiedIndex(idx);
     setTimeout(() => setCopiedIndex(null), 2500);
   };
@@ -149,7 +156,7 @@ export default function BookRecommenderView({
       recommendations.map((b, i) => (
         `[${i + 1}] ${b.title}\nAuthor: ${b.author}\nDifficulty: ${b.difficulty_level}\nJustification: ${b.justification_for_course}\n`
       )).join('\n');
-    navigator.clipboard.writeText(allText);
+    navigator.clipboard?.writeText(allText);
     setCopiedAll(true);
     setTimeout(() => setCopiedAll(false), 2500);
   };

@@ -48,7 +48,7 @@ function buildDetailedDialogueScript({ docName, nbTitle, sumObj, isInstitutional
 
   // Extract page topics or lead sentences if summary is sparse
   const pages = Array.isArray(activeDoc?.pages) ? activeDoc.pages : [];
-  const pageTexts = pages.map(p => p.text || '').filter(t => t.trim().length > 30);
+  const pageTexts = pages.map(p => p.content || p.text || '').filter(t => t.trim().length > 30);
   let fallbackContext = '';
   if (pageTexts.length > 0) {
     const sampleSentences = pageTexts.slice(0, 3).map(pt => {
@@ -256,8 +256,6 @@ export default function AudioOverviewView({
     .replace(/[#*`_~]/g, '')
     .trim();
 
-  const totalChars = cleanSpeechText.length || 1;
-
   const startSpeakingFromText = (textToSpeak, speed = playbackSpeed, turnIndex = null) => {
     if (!hasSpeechSynthesis) {
       setErrorMsg("Web Speech API is not supported in this browser. Please use Chrome, Edge, or Safari.");
@@ -282,9 +280,10 @@ export default function AudioOverviewView({
         utterance.voice = preferredVoice;
       }
 
+      const utteranceLen = textToSpeak.length || 1;
       utterance.onboundary = (e) => {
-        if (e.charIndex !== undefined && totalChars > 0) {
-          setCharProgress(Math.min(100, Math.round((e.charIndex / totalChars) * 100)));
+        if (e.charIndex !== undefined && utteranceLen > 0) {
+          setCharProgress(Math.min(100, Math.round((e.charIndex / utteranceLen) * 100)));
         }
       };
 
@@ -561,9 +560,16 @@ ${effectiveAudio.script}
               const rect = e.currentTarget.getBoundingClientRect();
               const clickX = e.clientX - rect.left;
               const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-              setCharProgress(Math.round(ratio * 100));
+              const nextPct = Math.round(ratio * 100);
+              setCharProgress(nextPct);
+              if (isPlaying && !isPaused && hasSpeechSynthesis) {
+                const rawOffset = Math.floor(ratio * cleanSpeechText.length);
+                const wordBoundary = rawOffset > 0 ? cleanSpeechText.indexOf(' ', rawOffset) : 0;
+                const startIdx = wordBoundary === -1 ? 0 : Math.min(wordBoundary + 1, cleanSpeechText.length - 1);
+                startSpeakingFromText(cleanSpeechText.slice(startIdx), playbackSpeed, null);
+              }
             }}
-            title={`Speech progress: ${charProgress}%`}
+            title={`Speech progress: ${charProgress}% (click to seek)`}
           >
             <div 
               className="player-progress-bar-fill" 

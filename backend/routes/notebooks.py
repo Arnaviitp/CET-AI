@@ -877,7 +877,7 @@ async def generate_viva_question(
 ):
     nb = get_notebook(notebook_id)
     if not nb:
-        raise HTTPException(status_code=404, detail=f"Notebook '{notebook_id}' not found.")
+        create_or_update_notebook(notebook_id, title=f"Study Session ({notebook_id})")
     
     return await study_tools_service.generate_viva_question(
         notebook_id=notebook_id,
@@ -897,7 +897,7 @@ async def evaluate_viva_answer(
 ):
     nb = get_notebook(notebook_id)
     if not nb:
-        raise HTTPException(status_code=404, detail=f"Notebook '{notebook_id}' not found.")
+        create_or_update_notebook(notebook_id, title=f"Study Session ({notebook_id})")
     
     if not req.student_answer.strip():
         raise HTTPException(status_code=400, detail="Candidate answer cannot be empty.")
@@ -923,7 +923,7 @@ async def generate_concept_mindmap(
 ):
     nb = get_notebook(notebook_id)
     if not nb:
-        raise HTTPException(status_code=404, detail=f"Notebook '{notebook_id}' not found.")
+        create_or_update_notebook(notebook_id, title=f"Study Session ({notebook_id})")
     
     return await study_tools_service.generate_concept_mindmap(
         notebook_id=notebook_id,
@@ -942,7 +942,7 @@ async def generate_exam_readiness_audit(
 ):
     nb = get_notebook(notebook_id)
     if not nb:
-        raise HTTPException(status_code=404, detail=f"Notebook '{notebook_id}' not found.")
+        create_or_update_notebook(notebook_id, title=f"Study Session ({notebook_id})")
     
     return await study_tools_service.generate_exam_readiness_audit(
         notebook_id=notebook_id,

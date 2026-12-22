@@ -100,6 +100,21 @@ export const StorageService = {
     }
   },
 
+  deleteCustomDocument: (docId) => {
+    if (!docId) return;
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY_DOCS);
+      if (!stored) return;
+      const customDocs = JSON.parse(stored);
+      if (Array.isArray(customDocs)) {
+        const filtered = customDocs.filter(d => d && d.id !== docId);
+        localStorage.setItem(STORAGE_KEY_DOCS, JSON.stringify(filtered));
+      }
+    } catch (e) {
+      console.warn("Failed to delete custom doc from storage:", e);
+    }
+  },
+
   getActiveNotebookId: () => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY_ACTIVE_NB);

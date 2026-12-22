@@ -29,6 +29,9 @@ export default function UploadModal({ isOpen, onClose, onUploadSuccess, currentN
     setStatusMessage('');
     setErrorMessage('');
     setScanWarning('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   const handleClose = () => {
@@ -81,7 +84,9 @@ export default function UploadModal({ isOpen, onClose, onUploadSuccess, currentN
 
   const handleFileInputChange = (e) => {
     if (e.target.files && e.target.files[0]) {
-      validateAndProcessFile(e.target.files[0]);
+      const file = e.target.files[0];
+      e.target.value = '';
+      validateAndProcessFile(file);
     }
   };
 

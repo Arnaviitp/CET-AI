@@ -103,6 +103,12 @@ export default function Navbar({ activeRoute, onNavigate, onOpenCreateModal }) {
           <div 
             className="brand-logo-area" 
             onClick={() => handleLinkClick('home')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleLinkClick('home');
+              }
+            }}
             role="button"
             tabIndex={0}
             aria-label="CET AI Home"

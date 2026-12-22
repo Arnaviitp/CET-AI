@@ -428,6 +428,45 @@ async function consumeSseStream(response, { onToken, onSources, onDone, onError 
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
+  let currentEvent = null;
+  let currentData = [];
+
+  const dispatchEvent = () => {
+    if (currentEvent && currentData.length > 0) {
+      const dataStr = currentData.join('\n');
+      let parsed = null;
+      try {
+        parsed = JSON.parse(dataStr);
+      } catch {
+        parsed = dataStr;
+      }
+
+      if (currentEvent === 'token' && onToken) {
+        onToken(parsed?.text ?? parsed);
+      } else if (currentEvent === 'sources' && onSources) {
+        onSources(parsed?.citations ?? parsed);
+      } else if (currentEvent === 'done' && onDone) {
+        onDone(parsed);
+      } else if (currentEvent === 'error' && onError) {
+        onError(parsed?.detail ?? parsed);
+      }
+    }
+    currentEvent = null;
+    currentData = [];
+  };
+
+  const processLine = (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      dispatchEvent();
+      return;
+    }
+    if (trimmed.startsWith('event:')) {
+      currentEvent = trimmed.substring(6).trim();
+    } else if (trimmed.startsWith('data:')) {
+      currentData.push(trimmed.substring(5).trim());
+    }
+  };
 
   try {
     while (true) {
@@ -435,46 +474,22 @@ async function consumeSseStream(response, { onToken, onSources, onDone, onError 
       if (done) break;
 
       buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
+      const lines = buffer.split(/\r?\n/);
       buffer = lines.pop(); // Keep incomplete line in buffer
 
-      let currentEvent = null;
-      let currentData = [];
-
       for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed) {
-          if (currentEvent && currentData.length > 0) {
-            const dataStr = currentData.join('\n');
-            let parsed = null;
-            try {
-              parsed = JSON.parse(dataStr);
-            } catch {
-              parsed = dataStr;
-            }
-
-            if (currentEvent === 'token' && onToken) {
-              onToken(parsed?.text ?? parsed);
-            } else if (currentEvent === 'sources' && onSources) {
-              onSources(parsed?.citations ?? parsed);
-            } else if (currentEvent === 'done' && onDone) {
-              onDone(parsed);
-            } else if (currentEvent === 'error' && onError) {
-              onError(parsed?.detail ?? parsed);
-            }
-          }
-          currentEvent = null;
-          currentData = [];
-          continue;
-        }
-
-        if (trimmed.startsWith('event: ')) {
-          currentEvent = trimmed.substring(7).trim();
-        } else if (trimmed.startsWith('data: ')) {
-          currentData.push(trimmed.substring(6).trim());
-        }
+        processLine(line);
       }
     }
+
+    // Flush decoder and any trailing buffered event when stream closes without trailing blank line
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      for (const line of buffer.split(/\r?\n/)) {
+        processLine(line);
+      }
+    }
+    dispatchEvent();
   } finally {
     reader.releaseLock();
   }
@@ -656,15 +671,17 @@ export async function fetchSupportedCourses() {
   } catch (err) {
     console.warn("Could not fetch supported courses from backend:", err);
     return {
-      total: 10,
+      total: 12,
       courses: [
         { name: "BSc Computer Science and Data Analytics (CSDA)", acronym: "CSDA", level: "UG / Bachelor of Science" },
         { name: "BSc Artificial Intelligence and Cyber Security (AICS)", acronym: "AICS", level: "UG / Bachelor of Science" },
         { name: "Bachelor of Business Administration (BBA)", acronym: "BBA", level: "UG / Management" },
         { name: "BBA - MBA (Integrated)", acronym: "BBA-MBA", level: "Integrated / Dual Degree" },
         { name: "BS - MS in Artificial Intelligence (AICS)", acronym: "BS-MS", level: "Integrated / AI Dual Degree" },
+        { name: "Master of Science (MS)", acronym: "MS", level: "PG / Master of Science" },
         { name: "Master of Business Administration (MBA)", acronym: "MBA", level: "PG / Master of Business" },
         { name: "MBA Gen AI & Project Management", acronym: "MBA GenAI", level: "PG / Executive & Tech" },
+        { name: "Master of Computer Applications (MCA) - Joint IIIT Ranchi & IIT Patna", acronym: "MCA (Joint)", level: "PG / Joint IIIT Ranchi & IIT Patna" },
         { name: "MTech Artificial Intelligence and Data Science Engineering", acronym: "MTech AI", level: "PG / Master of Technology" },
         { name: "MTech Computer Science and Engineering", acronym: "MTech CSE", level: "PG / Master of Technology" },
         { name: "PhD", acronym: "PhD", level: "Doctoral / Advanced Research" }

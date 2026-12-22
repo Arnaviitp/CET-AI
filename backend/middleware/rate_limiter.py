@@ -39,19 +39,31 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
     def is_rate_limited_path(self, path: str) -> bool:
         """
         Target only expensive generative AI endpoints:
-        - /api/chat (Institutional chatbot)
-        - /api/notebooks/{id}/chat (Notebook RAG QA)
-        - /api/notebooks/{id}/study/summary
-        - /api/notebooks/{id}/study/quiz
-        - /api/notebooks/{id}/study/flashcards
-        - /api/notebooks/{id}/study/guide
-        Excludes document uploads, metadata reads, page viewing, and deletions.
+        - /api/chat and /api/chat/stream (Institutional chatbot)
+        - /api/notebooks/{id}/chat and /api/notebooks/{id}/chat/stream (Notebook RAG QA)
+        - /api/notebooks/{id}/study/{summary|quiz|flashcards|guide|viva/question|viva/evaluate|mindmap|readiness}
+        - /api/books/recommend
+        Excludes cache stats/clear, document uploads, metadata reads, page viewing, exports, and deletions.
         """
-        if path.startswith("/api/chat"):
+        clean_path = path.rstrip("/")
+        if clean_path in ("/api/chat", "/api/chat/stream", "/api/books/recommend"):
             return True
-        if "/study/" in path and any(path.endswith(f"/study/{tool}") for tool in ["summary", "quiz", "flashcards", "guide"]):
-            return True
-        if path.startswith("/api/notebooks/") and path.endswith("/chat"):
+        if "/study/" in clean_path:
+            study_suffixes = (
+                "/study/summary",
+                "/study/quiz",
+                "/study/flashcards",
+                "/study/guide",
+                "/study/viva/question",
+                "/study/viva/evaluate",
+                "/study/mindmap",
+                "/study/readiness",
+            )
+            if any(clean_path.endswith(suffix) for suffix in study_suffixes):
+                return True
+        if clean_path.startswith("/api/notebooks/") and (
+            clean_path.endswith("/chat") or clean_path.endswith("/chat/stream")
+        ):
             return True
         return False
 

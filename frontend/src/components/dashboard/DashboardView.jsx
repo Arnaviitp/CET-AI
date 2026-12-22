@@ -66,7 +66,7 @@ export default function DashboardView({
               <span className="stat-name">Active Notebooks</span>
             </div>
             <div className="stat-pill">
-              <span className="stat-val">{notebooks.reduce((acc, nb) => acc + (nb.documentCount || 1), 0)}</span>
+              <span className="stat-val">{notebooks.reduce((acc, nb) => acc + (nb.documentCount ?? 0), 0)}</span>
               <span className="stat-name">Indexed PDFs</span>
             </div>
             <div className="stat-pill">
@@ -116,7 +116,7 @@ export default function DashboardView({
             </div>
             <h3 className="action-card-title">Upload Study Material</h3>
             <p className="action-card-desc">
-              Ingest a new course PDF (up to 15MB) or select from official CET syllabi.
+              Ingest a new course PDF (up to 50MB) or select from official CET syllabi.
             </p>
             <div className="action-card-footer">
               <span className="footer-action-text text-navy">Open Uploader</span>

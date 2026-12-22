@@ -50,7 +50,7 @@ export default function WorkspaceView({
   const activeDocument = allDocuments.find(d => d.id === notebook.documentId) || allDocuments[0];
 
   const handleCitationClick = (citation) => {
-    setHighlightedCitation(citation);
+    setHighlightedCitation({ ...citation, _ts: Date.now() });
     if (citation.docName) {
       const targetDoc = allDocuments.find(d => 
         d.filename === citation.docName || d.title === citation.docName
@@ -104,7 +104,7 @@ export default function WorkspaceView({
                   </button>
                 </div>
               ) : (
-                <div className="title-display-row" onClick={() => setIsEditingTitle(true)}>
+                <div className="title-display-row" onClick={() => { setTitleDraft(notebook.title || ''); setIsEditingTitle(true); }}>
                   <h1 className="workspace-notebook-title">{notebook.title}</h1>
                   <Edit3 size={14} className="edit-icon text-muted" />
                 </div>
@@ -214,6 +214,7 @@ export default function WorkspaceView({
           aria-label="Source Document Previewer"
         >
           <DocumentPanel 
+            key={activeDocument?.id || 'no-doc'}
             document={activeDocument} 
             allDocuments={allDocuments}
             onSwitchDocument={(docId) => onSwitchDocument(notebook.id, docId)}
@@ -221,6 +222,7 @@ export default function WorkspaceView({
             onDeleteDocument={onDeleteDocument ? (docId) => onDeleteDocument(notebook.id, docId) : undefined}
             highlightedPage={highlightedCitation?.page}
             highlightedText={highlightedCitation?.label}
+            highlightTimestamp={highlightedCitation?._ts}
           />
         </section>
 
@@ -246,6 +248,7 @@ export default function WorkspaceView({
           aria-label="Study Tools Studio"
         >
           <StudyStudioPanel 
+            key={`${notebook.id}-${initialStudioTab}`}
             notebook={notebook}
             activeDocument={activeDocument}
             onCitationClick={handleCitationClick}

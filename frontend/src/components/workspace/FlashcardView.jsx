@@ -34,14 +34,17 @@ export default function FlashcardView({
   const [exportSuccess, setExportSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
-  // Sync external flashcards when prop changes
+  // Sync external flashcards when prop changes (including clearing on notebook/document switch)
   const prevFlashcardsRef = useRef(flashcards);
   useEffect(() => {
-    if (flashcards && flashcards !== prevFlashcardsRef.current && flashcards.length > 0) {
+    if (flashcards !== prevFlashcardsRef.current) {
       prevFlashcardsRef.current = flashcards;
-      setDeck(flashcards);
+      setDeck(Array.isArray(flashcards) ? flashcards : []);
       setCurrentIndex(0);
       setIsFlipped(false);
+      setMasteredMap({});
+      setSrsRatings({});
+      setErrorMsg(null);
     }
   }, [flashcards]);
 
@@ -83,7 +86,7 @@ export default function FlashcardView({
   // Keyboard navigation shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable) return;
       if (!deck || deck.length === 0) return;
 
       if (e.code === 'Space') {

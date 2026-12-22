@@ -35,6 +35,7 @@ export default function Footer({ onNavigate }) {
               <li><button onClick={() => onNavigate('assistant')} className="footer-text-link">AI Study Assistant</button></li>
               <li><button onClick={() => onNavigate('dashboard')} className="footer-text-link">My Notebooks</button></li>
               <li><button onClick={() => onNavigate('tools')} className="footer-text-link">Active Recall Study Tools</button></li>
+              <li><button onClick={() => onNavigate('books')} className="footer-text-link">Curriculum Books</button></li>
               <li><button onClick={() => onNavigate('about')} className="footer-text-link">About Capstone & Architecture</button></li>
             </ul>
           </div>
@@ -107,7 +108,7 @@ export default function Footer({ onNavigate }) {
           <div className="footer-badges">
             <span className="footer-tech-tag">React 19 + Vite</span>
             <span className="footer-tech-tag">RAG Architecture</span>
-            <span className="footer-tech-tag">Edge-TTS Powered</span>
+            <span className="footer-tech-tag">Web Speech API Audio</span>
           </div>
         </div>
       </div>

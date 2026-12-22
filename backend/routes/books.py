@@ -5,12 +5,14 @@ Provides endpoints for retrieving essential, highly recognized core textbooks
 curated for students enrolled in CET IIT Patna degree programs (CSDA, AICS, BBA, MBA, etc.).
 """
 
+import asyncio
 import uuid
 import json
 import logging
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Query, status
 
+from ..config import settings
 from ..models.schemas import (
     BookRecommendationRequest,
     BookRecommendationResponse,
@@ -44,7 +46,30 @@ async def list_supported_courses():
     description="Validates the course against CET IIT Patna programs, calls Google Gemini with strict schema, and returns 3 essential textbooks."
 )
 async def recommend_books_post(req: BookRecommendationRequest):
-    result = book_recommender_service.get_gemini_book_recommendations(req.course)
+    loop = asyncio.get_running_loop()
+    timeout_s = max(settings.LLM_TIMEOUT_SECONDS, 15)
+    try:
+        result = await asyncio.wait_for(
+            loop.run_in_executor(None, book_recommender_service.get_gemini_book_recommendations, req.course),
+            timeout=timeout_s
+        )
+    except asyncio.TimeoutError:
+        logger.warning(f"Book recommendations timed out after {timeout_s}s for '{req.course}'. Falling back to curated catalog.")
+        matched = book_recommender_service.validate_course_input(req.course)
+        from ..services.book_recommender_service import CURATED_COURSE_BOOKS, VALID_CET_COURSES
+        if matched and CURATED_COURSE_BOOKS.get(matched):
+            result = {
+                "status": "success",
+                "course": matched,
+                "data": CURATED_COURSE_BOOKS[matched],
+                "source": "curated-cet-curriculum"
+            }
+        else:
+            result = {
+                "status": "error",
+                "message": f"Request timed out while generating recommendations for '{req.course}'.",
+                "supported_programs": sorted(list(VALID_CET_COURSES))
+            }
     
     # If successful and attached to a notebook, save as artifact
     if result.get("status") == "success" and req.notebook_id:

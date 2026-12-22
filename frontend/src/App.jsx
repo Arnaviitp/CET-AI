@@ -350,9 +350,16 @@ export default function App() {
     const updated = notebooks.filter(n => n.id !== id);
     updateNotebooksAndSave(updated);
 
-    if (activeNotebookId === id && updated.length > 0) {
-      setActiveNotebookId(updated[0].id);
-      StorageService.setActiveNotebookId(updated[0].id);
+    if (activeNotebookId === id) {
+      const nextId = updated.length > 0 ? updated[0].id : null;
+      setActiveNotebookId(nextId);
+      if (nextId) {
+        StorageService.setActiveNotebookId(nextId);
+      } else {
+        try {
+          localStorage.removeItem('cet_ai_active_notebook_v1');
+        } catch {}
+      }
     }
     addToast('info', 'Notebook Deleted', `"${target?.title || 'Notebook'}" was removed.`);
   };
@@ -398,7 +405,7 @@ export default function App() {
                 citations: []
               }
             ],
-            documentCount: (nb.documentCount || 1) + 1,
+            documentCount: (nb.documentCount ?? 0) + 1,
             lastModified: 'Just now'
           };
         }
@@ -417,6 +424,7 @@ export default function App() {
       console.warn("Backend document deletion note:", e);
     }
     const targetDoc = documents.find(d => d.id === documentId);
+    StorageService.deleteCustomDocument(documentId);
     const updatedDocs = documents.filter(d => d.id !== documentId);
     setDocuments(updatedDocs);
 
@@ -495,8 +503,7 @@ export default function App() {
   };
 
   const handleSelectQuickQuery = (query) => {
-    setAssistantInitialQuery(query);
-    setActiveRoute('assistant');
+    handleNavigate('assistant', { initialQuery: query });
   };
 
   const handleUpdateNotebookStudyTool = (notebookId, toolType, toolData, options = {}) => {
@@ -606,6 +613,7 @@ export default function App() {
         {activeRoute === 'books' && (
           <div className="container py-8 animate-fade-in">
             <BookRecommenderView
+              key={`route-books-${activeNotebookId}-${currentNotebook?.programTag || 'CSDA'}`}
               initialCourse={currentNotebook?.programTag || 'CSDA'}
               notebookId={activeNotebookId}
               notebookTitle={currentNotebook?.title}

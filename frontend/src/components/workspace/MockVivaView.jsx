@@ -40,21 +40,37 @@ export default function MockVivaView({
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef(null);
 
+  const formatRubricScore = (val) => {
+    const num = Number(val);
+    if (Number.isNaN(num)) return '—';
+    return num <= 10 ? `${num.toFixed(1)} / 10` : `${Math.round(num)}%`;
+  };
+
+  const isHighRubricScore = (val) => {
+    const num = Number(val);
+    if (Number.isNaN(num)) return false;
+    return num <= 10 ? num >= 8.0 : num >= 80;
+  };
+
   // Initialize Speech Recognition if supported
   useEffect(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
-      recognition.interimResults = true;
+      recognition.interimResults = false;
       recognition.lang = 'en-US';
 
       recognition.onresult = (event) => {
-        let transcript = '';
+        let finalTranscript = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript;
+          }
         }
-        setStudentAnswer(prev => prev + (prev.endsWith(' ') || prev === '' ? '' : ' ') + transcript);
+        if (finalTranscript.trim()) {
+          setStudentAnswer(prev => prev + (prev.endsWith(' ') || prev === '' ? '' : ' ') + finalTranscript.trim());
+        }
       };
 
       recognition.onerror = () => {
@@ -67,6 +83,15 @@ export default function MockVivaView({
 
       recognitionRef.current = recognition;
     }
+
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {}
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
   }, []);
 
   const toggleListening = () => {
@@ -151,11 +176,13 @@ export default function MockVivaView({
 
       setLatestEvaluation(evalRes);
 
-      // Add to turn history
+      // Add to turn history with fields expected by backend prompt context
       const completedTurn = {
+        turn: turnNumber,
         turn_number: turnNumber,
         question: currentQuestionData.question,
         student_answer: studentAnswer.trim(),
+        feedback: evalRes.feedback || evalRes.critique || '',
         evaluation: evalRes
       };
       setTurnHistory(prev => [...prev, completedTurn]);
@@ -283,30 +310,41 @@ export default function MockVivaView({
               </button>
             </div>
 
+            {currentQuestionData.topic && (
+              <div style={{ marginBottom: '6px' }}>
+                <span className="badge badge-navy font-mono text-xs">
+                  Topic: {currentQuestionData.topic}
+                </span>
+              </div>
+            )}
+
             <div className="examiner-question-text" style={{ fontSize: '1.05rem', lineHeight: '1.55', fontWeight: 600, color: 'var(--color-navy)', margin: '12px 0' }}>
               &ldquo;{currentQuestionData.question}&rdquo;
             </div>
 
-            {currentQuestionData.sourceCitation && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '10px' }}>
-                <span className="text-muted text-xs">Syllabus Reference:</span>
-                <button
-                  className="citation-badge"
-                  onClick={() => {
-                    const match = currentQuestionData.sourceCitation.match(/Page\s*(\d+)/i);
-                    const pageNum = match ? parseInt(match[1], 10) : 1;
-                    onCitationClick?.({
-                      docName: currentQuestionData.sourceCitation.split(',')[0],
-                      page: pageNum,
-                      label: currentQuestionData.sourceCitation
-                    });
-                  }}
-                >
-                  <FileText size={11} />
-                  <span>{currentQuestionData.sourceCitation}</span>
-                </button>
-              </div>
-            )}
+            {(currentQuestionData.context_hint || currentQuestionData.sourceCitation) && (() => {
+              const citationText = currentQuestionData.context_hint || currentQuestionData.sourceCitation;
+              return (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '10px' }}>
+                  <span className="text-muted text-xs">Syllabus Reference:</span>
+                  <button
+                    className="citation-badge"
+                    onClick={() => {
+                      const match = citationText.match(/Page\s*(\d+)/i);
+                      const pageNum = match ? parseInt(match[1], 10) : 1;
+                      onCitationClick?.({
+                        docName: citationText.split(',')[0].trim(),
+                        page: pageNum,
+                        label: citationText
+                      });
+                    }}
+                  >
+                    <FileText size={11} />
+                    <span>{citationText}</span>
+                  </button>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Student Response Workspace */}
@@ -387,20 +425,20 @@ export default function MockVivaView({
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px', marginBottom: '16px' }}>
                 <div style={{ background: '#fff', border: '1px solid rgba(0,0,0,0.06)', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                   <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 600 }}>Correctness</span>
-                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: latestEvaluation.correctness_score >= 80 ? '#059669' : '#b45309', marginTop: '2px' }}>
-                    {latestEvaluation.correctness_score}%
+                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: isHighRubricScore(latestEvaluation.correctness_score) ? '#059669' : '#b45309', marginTop: '2px' }}>
+                    {formatRubricScore(latestEvaluation.correctness_score)}
                   </div>
                 </div>
                 <div style={{ background: '#fff', border: '1px solid rgba(0,0,0,0.06)', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                   <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 600 }}>Academic Depth</span>
-                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: latestEvaluation.depth_score >= 80 ? '#059669' : '#b45309', marginTop: '2px' }}>
-                    {latestEvaluation.depth_score}%
+                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: isHighRubricScore(latestEvaluation.depth_score) ? '#059669' : '#b45309', marginTop: '2px' }}>
+                    {formatRubricScore(latestEvaluation.depth_score)}
                   </div>
                 </div>
                 <div style={{ background: '#fff', border: '1px solid rgba(0,0,0,0.06)', borderRadius: '8px', padding: '12px', textAlign: 'center' }}>
                   <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 600 }}>Clarity &amp; Delivery</span>
-                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: latestEvaluation.clarity_score >= 80 ? '#059669' : '#b45309', marginTop: '2px' }}>
-                    {latestEvaluation.clarity_score}%
+                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: isHighRubricScore(latestEvaluation.clarity_score) ? '#059669' : '#b45309', marginTop: '2px' }}>
+                    {formatRubricScore(latestEvaluation.clarity_score)}
                   </div>
                 </div>
               </div>
@@ -411,23 +449,39 @@ export default function MockVivaView({
                   Examiner Critique:
                 </div>
                 <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: '1.55', color: 'var(--color-text-primary)' }}>
-                  {latestEvaluation.critique}
+                  {latestEvaluation.feedback || latestEvaluation.critique || 'Response evaluated against course rubric criteria.'}
                 </p>
               </div>
 
               {/* Missing Key Concepts */}
-              {Array.isArray(latestEvaluation.missing_points) && latestEvaluation.missing_points.length > 0 && (
-                <div style={{ marginBottom: '16px' }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e', textTransform: 'uppercase', marginBottom: '6px' }}>
-                    Key Concepts to Integrate Next Time:
+              {(() => {
+                const missingItems = latestEvaluation.missing_concepts || latestEvaluation.missing_points || [];
+                if (!Array.isArray(missingItems) || missingItems.length === 0) return null;
+                return (
+                  <div style={{ marginBottom: '16px' }}>
+                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e', textTransform: 'uppercase', marginBottom: '6px' }}>
+                      Key Concepts to Integrate Next Time:
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {missingItems.map((pt, i) => (
+                        <span key={i} className="badge badge-gold" style={{ fontSize: '0.76rem' }}>
+                          {pt}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {latestEvaluation.missing_points.map((pt, i) => (
-                      <span key={i} className="badge badge-gold" style={{ fontSize: '0.76rem' }}>
-                        {pt}
-                      </span>
-                    ))}
+                );
+              })()}
+
+              {/* Suggested Follow-up Prompt */}
+              {latestEvaluation.follow_up_question && (
+                <div style={{ background: 'rgba(0,33,71,0.04)', border: '1px dashed rgba(0,33,71,0.2)', borderRadius: '8px', padding: '10px 14px', marginBottom: '16px' }}>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-navy)', textTransform: 'uppercase', marginBottom: '4px' }}>
+                    Suggested Follow-Up Angle:
                   </div>
+                  <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--color-text-secondary)', fontStyle: 'italic' }}>
+                    &ldquo;{latestEvaluation.follow_up_question}&rdquo;
+                  </p>
                 </div>
               )}
 
@@ -459,8 +513,8 @@ export default function MockVivaView({
                       <span className="font-mono text-xs font-bold" style={{ color: 'var(--color-navy)' }}>
                         Turn #{t.turn_number}
                       </span>
-                      <span className="text-xs font-bold" style={{ color: t.evaluation?.correctness_score >= 80 ? '#059669' : '#b45309' }}>
-                        Grade: {t.evaluation?.rubric_grade} ({t.evaluation?.correctness_score}%)
+                      <span className="text-xs font-bold" style={{ color: isHighRubricScore(t.evaluation?.overall_score ?? t.evaluation?.correctness_score) ? '#059669' : '#b45309' }}>
+                        Grade: {t.evaluation?.rubric_grade} ({formatRubricScore(t.evaluation?.overall_score ?? t.evaluation?.correctness_score)})
                       </span>
                     </div>
                     <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--color-navy)' }}>

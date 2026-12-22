@@ -19,7 +19,7 @@ export default function StudyGuideView({
   documentTitle, 
   onSaveStudyGuide 
 }) {
-  const [targetExam, setTargetExam] = useState(studyGuide?.targetExam || 'Semester Examination');
+  const [targetExam, setTargetExam] = useState(studyGuide?.targetExam || 'End-Semester Examination');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
@@ -69,6 +69,7 @@ export default function StudyGuideView({
           >
             <option value="Mid-Semester Examination">Mid-Semester Exam</option>
             <option value="End-Semester Examination">End-Semester Exam</option>
+            <option value="Semester Examination">Semester Exam</option>
             <option value="Lab & Practical Assessment">Lab & Practical</option>
             <option value="Capstone Defense & Viva">Capstone Defense</option>
           </select>

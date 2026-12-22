@@ -14,6 +14,7 @@ Features:
 """
 
 import os
+import re
 import json
 import logging
 import difflib
@@ -379,9 +380,11 @@ class BookRecommenderService:
         if matches:
             return matches[0]
 
-        # Check if any alias substring matches
+        # Check if any alias matches on a word boundary or clean_course is a valid token of an alias
         for alias, full_course in COURSE_ALIASES.items():
-            if alias in clean_course or clean_course in alias:
+            if re.search(rf"\b{re.escape(alias)}\b", clean_course):
+                return full_course
+            if len(clean_course) >= 3 and clean_course in alias.split():
                 return full_course
 
         return None
@@ -394,8 +397,10 @@ class BookRecommenderService:
             ("Bachelor of Business Administration (BBA)", "BBA", "UG / Management"),
             ("BBA - MBA (Integrated)", "BBA-MBA", "Integrated / Dual Degree"),
             ("BS - MS in Artificial Intelligence (AICS)", "BS-MS", "Integrated / AI Dual Degree"),
+            ("Master of Science (MS)", "MS", "PG / Master of Science"),
             ("Master of Business Administration (MBA)", "MBA", "PG / Master of Business"),
             ("MBA Gen AI & Project Management", "MBA GenAI", "PG / Executive & Tech"),
+            ("Master of Computer Applications (MCA) - Joint IIIT Ranchi & IIT Patna", "MCA (Joint)", "PG / Joint IIIT Ranchi & IIT Patna"),
             ("MTech Artificial Intelligence and Data Science Engineering", "MTech AI", "PG / Master of Technology"),
             ("MTech Computer Science and Engineering", "MTech CSE", "PG / Master of Technology"),
             ("PhD", "PhD", "Doctoral / Advanced Research")
@@ -448,9 +453,7 @@ class BookRecommenderService:
                 import google.generativeai as genai
                 genai.configure(api_key=api_key)
 
-                # Initialize model: prefer gemini-2.5-flash or gemini-3.5-flash-lite
-                model = genai.GenerativeModel('gemini-2.5-flash')
-
+                # Initialize model using configured GEMINI_MODEL with fallback to gemini-2.5-flash
                 prompt = f"""
 You are an academic advisor at Indian Institute of Technology Patna (IIT Patna).
 Recommend 3 essential, widely recognized core textbooks for a university student 
@@ -459,14 +462,32 @@ enrolled in the '{matched_course}' program.
 Focus on foundational, highly reputed academic textbooks commonly used in IIT/NIT engineering and management curricula.
 Provide clear justifications linking the textbook to this specific CET IIT Patna program curriculum.
 """
-                response = model.generate_content(
-                    prompt,
-                    generation_config=genai.GenerationConfig(
-                        response_mime_type="application/json",
-                        response_schema=list[BookRecommendation],
-                        temperature=0.2, # Low temperature for factual consistency
+                model_name = settings.GEMINI_MODEL or 'gemini-2.5-flash'
+                try:
+                    model = genai.GenerativeModel(model_name)
+                    response = model.generate_content(
+                        prompt,
+                        generation_config=genai.GenerationConfig(
+                            response_mime_type="application/json",
+                            response_schema=list[BookRecommendation],
+                            temperature=0.2,
+                        )
                     )
-                )
+                except Exception as first_err:
+                    if model_name != 'gemini-2.5-flash':
+                        logger.warning(f"Model '{model_name}' failed for [{matched_course}]: {first_err}. Retrying with 'gemini-2.5-flash'.")
+                        model_name = 'gemini-2.5-flash'
+                        model = genai.GenerativeModel(model_name)
+                        response = model.generate_content(
+                            prompt,
+                            generation_config=genai.GenerationConfig(
+                                response_mime_type="application/json",
+                                response_schema=list[BookRecommendation],
+                                temperature=0.2,
+                            )
+                        )
+                    else:
+                        raise
 
                 if response and response.text:
                     recommendations = json.loads(response.text)
@@ -476,7 +497,7 @@ Provide clear justifications linking the textbook to this specific CET IIT Patna
                             "status": "success",
                             "course": matched_course,
                             "data": recommendations,
-                            "source": "gemini-2.5-flash"
+                            "source": model_name
                         }
             except Exception as e:
                 logger.warning(f"Gemini API call failed for [{matched_course}]: {e}. Falling back to verified institutional curriculum catalog.")

@@ -12,7 +12,7 @@
  *   5. Scanned PDF Warning: Displays an informative notice if the document has low character density.
  */
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   FileText, 
   ChevronLeft, 
@@ -38,24 +38,26 @@ export default function DocumentPanel({
   onOpenUpload,
   onDeleteDocument,
   highlightedPage = null,
-  highlightedText = null 
+  highlightedText = null,
+  highlightTimestamp = null
 }) {
-  const [currentPage, setCurrentPage] = useState(1);
+  const initialPage = highlightedPage
+    ? Math.min(Math.max(1, highlightedPage), document?.pages?.length || 1)
+    : 1;
+  const highlightKey = highlightedPage ? `${highlightedPage}-${highlightTimestamp ?? ''}` : null;
+  const [currentPage, setCurrentPage] = useState(initialPage);
+  const [prevHighlightKey, setPrevHighlightKey] = useState(highlightKey);
   const [zoomLevel, setZoomLevel] = useState(100);
   const [readerMode, setReaderMode] = useState('formatted'); // 'formatted' | 'raw'
-  const [pageInput, setPageInput] = useState('1');
+  const [pageInput, setPageInput] = useState(String(initialPage));
 
-  const prevHighlightRef = useRef(null);
-
-  // If a citation is clicked from chat, jump to that page
-  useEffect(() => {
-    if (highlightedPage && highlightedPage !== prevHighlightRef.current) {
-      prevHighlightRef.current = highlightedPage;
-      const pageToJump = Math.min(Math.max(1, highlightedPage), document?.pages?.length || 1);
-      setCurrentPage(pageToJump);
-      setPageInput(String(pageToJump));
-    }
-  }, [highlightedPage, document?.pages?.length]);
+  // React-recommended render-time sync when citation jump trigger changes
+  if (highlightKey && highlightKey !== prevHighlightKey) {
+    const pageToJump = Math.min(Math.max(1, highlightedPage), document?.pages?.length || 1);
+    setPrevHighlightKey(highlightKey);
+    setCurrentPage(pageToJump);
+    setPageInput(String(pageToJump));
+  }
 
   const totalPages = document?.pages?.length || 1;
   const activePageData = document?.pages?.[currentPage - 1] || {
@@ -152,8 +154,9 @@ export default function DocumentPanel({
       const parts = text.split(regex);
       if (parts.length <= 1) return text;
 
+      // Capture-group split places every matched substring strictly at odd indices
       return parts.map((part, i) => 
-        regex.test(part) ? (
+        i % 2 === 1 ? (
           <mark key={i} className="citation-highlight animate-pulse-glow">
             {part}
           </mark>
@@ -490,7 +493,10 @@ export default function DocumentPanel({
           <button
             key={page.pageNumber}
             className={`thumb-jump-pill ${currentPage === page.pageNumber ? 'active' : ''}`}
-            onClick={() => setCurrentPage(page.pageNumber)}
+            onClick={() => {
+              setCurrentPage(page.pageNumber);
+              setPageInput(String(page.pageNumber));
+            }}
             title={`Go to page ${page.pageNumber}`}
           >
             <span>P.{page.pageNumber}</span>

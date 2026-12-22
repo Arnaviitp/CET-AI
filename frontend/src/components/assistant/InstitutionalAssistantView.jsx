@@ -224,6 +224,9 @@ How can I assist your academic journey today?`,
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
     };
   }, []);
 

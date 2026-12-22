@@ -155,6 +155,7 @@ export default function StudyToolsHubView({
           <div className="tool-canvas-body">
             {selectedTool === 'quiz' && (
               <QuizView 
+                key={`hub-quiz-${activeNotebook?.id}-${activeNotebook?.documentId}`}
                 quizzes={activeNotebook?.quizzes} 
                 onCitationClick={() => onOpenWorkspace(activeNotebook?.id, 'quiz')}
                 notebookId={activeNotebook?.id}
@@ -166,6 +167,7 @@ export default function StudyToolsHubView({
 
             {selectedTool === 'flashcards' && (
               <FlashcardView 
+                key={`hub-cards-${activeNotebook?.id}-${activeNotebook?.documentId}`}
                 flashcards={activeNotebook?.flashcards} 
                 onCitationClick={() => onOpenWorkspace(activeNotebook?.id, 'flashcards')}
                 notebookId={activeNotebook?.id}
@@ -187,6 +189,7 @@ export default function StudyToolsHubView({
 
             {selectedTool === 'guide' && (
               <StudyGuideView 
+                key={`hub-guide-${activeNotebook?.id}-${activeNotebook?.documentId}`}
                 studyGuide={activeNotebook?.studyGuide} 
                 notebookTitle={activeNotebook?.title} 
                 notebookId={activeNotebook?.id}
@@ -208,6 +211,7 @@ export default function StudyToolsHubView({
 
             {selectedTool === 'books' && (
               <BookRecommenderView 
+                key={`hub-books-${activeNotebook?.id}-${activeNotebook?.programTag || 'CSDA'}`}
                 initialCourse={activeNotebook?.programTag || 'CSDA'}
                 notebookId={activeNotebook?.id}
                 notebookTitle={activeNotebook?.title}

@@ -135,6 +135,7 @@ export default function StudyStudioPanel({
 
         {activeTab === 'quiz' && (
           <QuizView
+            key={`quiz-${notebook?.id}-${currentDocId}`}
             quizzes={activeQuizzes}
             onCitationClick={onCitationClick}
             notebookId={notebook?.id}
@@ -146,6 +147,7 @@ export default function StudyStudioPanel({
 
         {activeTab === 'flashcards' && (
           <FlashcardView
+            key={`cards-${notebook?.id}-${currentDocId}`}
             flashcards={activeFlashcards}
             onCitationClick={onCitationClick}
             notebookId={notebook?.id}
@@ -157,6 +159,7 @@ export default function StudyStudioPanel({
 
         {activeTab === 'readiness' && (
           <ExamReadinessView
+            key={`readiness-${notebook?.id}-${currentDocId}`}
             notebookId={notebook?.id}
             documentId={currentDocId}
             documentTitle={currentDocTitle}
@@ -167,6 +170,7 @@ export default function StudyStudioPanel({
 
         {activeTab === 'viva' && (
           <MockVivaView
+            key={`viva-${notebook?.id}-${currentDocId}`}
             notebookId={notebook?.id}
             documentId={currentDocId}
             documentTitle={currentDocTitle}
@@ -176,6 +180,7 @@ export default function StudyStudioPanel({
 
         {activeTab === 'mindmap' && (
           <ConceptMindMapView
+            key={`mindmap-${notebook?.id}-${currentDocId}`}
             notebookId={notebook?.id}
             documentId={currentDocId}
             documentTitle={currentDocTitle}
@@ -185,6 +190,7 @@ export default function StudyStudioPanel({
 
         {activeTab === 'guide' && (
           <StudyGuideView
+            key={`guide-${notebook?.id}-${currentDocId}`}
             studyGuide={activeStudyGuide}
             notebookTitle={notebook?.title}
             notebookId={notebook?.id}
@@ -211,6 +217,7 @@ export default function StudyStudioPanel({
 
         {activeTab === 'books' && (
           <BookRecommenderView
+            key={`books-${notebook?.id}-${resolveCourseForNotebook(notebook, activeDocument)}`}
             initialCourse={resolveCourseForNotebook(notebook, activeDocument)}
             notebookId={notebook?.id}
             notebookTitle={notebook?.title}

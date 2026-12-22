@@ -14,6 +14,7 @@ Features:
 
 import os
 import re
+import html
 import tempfile
 import hashlib
 import logging
@@ -127,8 +128,8 @@ def _sanitize_for_anki(text: str) -> str:
     """Escapes raw text and converts newlines to HTML <br> tags."""
     if not text:
         return ""
-    # Convert markdown newlines to HTML breaks
-    formatted = str(text).strip()
+    # Escape HTML special characters first so <T>, a < b, <vector> render literally in Anki
+    formatted = html.escape(str(text).strip())
     formatted = formatted.replace("\r\n", "\n").replace("\r", "\n")
     # Convert double newlines to paragraph spacing
     formatted = formatted.replace("\n\n", "<br><br>").replace("\n", "<br>")

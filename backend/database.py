@@ -19,7 +19,7 @@ import os
 import logging
 import sqlite3
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
 from .config import settings
 
@@ -297,9 +297,18 @@ def safely_delete_physical_file(file_path: Optional[str], excluding_doc_id: Opti
         count = cursor.fetchone()[0]
         conn.close()
 
-        if count == 0 and os.path.isfile(file_path):
-            os.remove(file_path)
-            logger.info(f"Cleaned up physical PDF file: {file_path}")
+        if count == 0:
+            candidate_paths = []
+            if os.path.isabs(file_path):
+                candidate_paths.append(file_path)
+            else:
+                candidate_paths.append(str(settings.UPLOADS_DIR / file_path))
+                candidate_paths.append(file_path)
+            for candidate in candidate_paths:
+                if os.path.isfile(candidate):
+                    os.remove(candidate)
+                    logger.info(f"Cleaned up physical PDF file: {candidate}")
+                    break
     except OSError as e:
         logger.warning(f"Error removing physical file {file_path}: {e}")
 
@@ -490,7 +499,8 @@ def save_study_artifact(
         "notebook_id": notebook_id,
         "document_id": document_id,
         "artifact_type": artifact_type,
-        "content_json": content_json
+        "content_json": content_json,
+        "created_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     }
 
 def get_study_artifacts(notebook_id: str, artifact_type: Optional[str] = None) -> List[Dict[str, Any]]:
