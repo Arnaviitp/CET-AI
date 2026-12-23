@@ -254,6 +254,8 @@ class BookRecommendationItem(BaseModel):
 class BookRecommendationRequest(BaseModel):
     course: str = Field(..., min_length=1, max_length=150, description="Course name, alias, or acronym (e.g. CSDA, AICS, BBA, MBA)")
     notebook_id: Optional[str] = Field(None, description="Optional notebook ID to attach/cache the recommendations")
+    count: int = Field(6, ge=3, le=12, description="Number of textbook recommendations to return (3 to 12, default 6)")
+    refresh: bool = Field(False, description="Bypass in-memory cache and generate fresh recommendations")
 
 class BookRecommendationResponse(BaseModel):
     status: str = Field(..., description="'success' or 'error'")

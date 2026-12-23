@@ -29,141 +29,7 @@ import {
 } from 'lucide-react';
 import { CET_INSTITUTION_INFO } from '../../data/cetData';
 import { sendChatMessage, streamChatMessage, checkBackendHealth, fetchKnowledgeCatalog } from '../../services/api';
-
-/**
- * Rich markdown-to-HTML parser for assistant messages.
- * Handles headings, bold/italics, lists, blockquotes, inline links, and code blocks.
- */
-function FormattedMessage({ text }) {
-  if (!text) return null;
-
-  const parseInline = (str) => {
-    if (!str) return str;
-    // Regex matching [label](url), **bold**, *italic*, `code`
-    const regex = /(\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`)/g;
-    const parts = [];
-    let lastIndex = 0;
-    let match;
-
-    while ((match = regex.exec(str)) !== null) {
-      if (match.index > lastIndex) {
-        parts.push(str.substring(lastIndex, match.index));
-      }
-
-      if (match[2] && match[3]) {
-        // [text](url)
-        parts.push(
-          <a
-            key={match.index}
-            href={match[3]}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="msg-inline-link"
-          >
-            <span>{match[2]}</span>
-            <ExternalLink size={10} style={{ opacity: 0.8 }} />
-          </a>
-        );
-      } else if (match[4]) {
-        // **bold**
-        parts.push(<strong key={match.index}>{match[4]}</strong>);
-      } else if (match[5]) {
-        // *italic*
-        parts.push(<em key={match.index}>{match[5]}</em>);
-      } else if (match[6]) {
-        // `code`
-        parts.push(<code key={match.index} className="msg-code">{match[6]}</code>);
-      }
-
-      lastIndex = regex.lastIndex;
-    }
-
-    if (lastIndex < str.length) {
-      parts.push(str.substring(lastIndex));
-    }
-
-    return parts.length > 0 ? parts : str;
-  };
-
-  // Split by line for precise markdown parsing
-  const lines = text.split('\n');
-  const elements = [];
-  let currentList = [];
-  let listKey = 0;
-
-  const flushList = () => {
-    if (currentList.length > 0) {
-      elements.push(
-        <ul key={`list-${listKey++}`} className="msg-list">
-          {currentList.map((item, idx) => (
-            <li key={idx}>{parseInline(item)}</li>
-          ))}
-        </ul>
-      );
-      currentList = [];
-    }
-  };
-
-  lines.forEach((line, idx) => {
-    const trimmed = line.trim();
-
-    // Empty line
-    if (!trimmed) {
-      flushList();
-      return;
-    }
-
-    // Divider ---
-    if (trimmed === '---') {
-      flushList();
-      elements.push(<hr key={`hr-${idx}`} className="msg-divider" />);
-      return;
-    }
-
-    // Blockquote >
-    if (trimmed.startsWith('>')) {
-      flushList();
-      const quoteText = trimmed.replace(/^>\s*/, '');
-      elements.push(
-        <blockquote key={`quote-${idx}`} className="msg-quote">
-          {parseInline(quoteText)}
-        </blockquote>
-      );
-      return;
-    }
-
-    // Heading ###, ##, #
-    if (/^#{1,4}\s+/.test(trimmed)) {
-      flushList();
-      const headingText = trimmed.replace(/^#{1,4}\s+/, '');
-      elements.push(
-        <h4 key={`h-${idx}`} className="msg-h4">
-          {parseInline(headingText)}
-        </h4>
-      );
-      return;
-    }
-
-    // Bullet list item • or - or * or 1.
-    if (/^([•\-*]|\d+\.)\s+/.test(trimmed)) {
-      const itemText = trimmed.replace(/^([•\-*]|\d+\.)\s+/, '');
-      currentList.push(itemText);
-      return;
-    }
-
-    // Regular line / paragraph
-    flushList();
-    elements.push(
-      <p key={`p-${idx}`} className="msg-p">
-        {parseInline(trimmed)}
-      </p>
-    );
-  });
-
-  flushList();
-
-  return <div className="formatted-msg-container">{elements}</div>;
-}
+import FormattedMessage from '../common/FormattedMessage';
 
 export default function InstitutionalAssistantView({ 
   initialQuery = ''
@@ -456,7 +322,7 @@ How can I assist your academic journey today?`,
       return;
     }
     window.speechSynthesis.cancel();
-    const clean = text.replace(/\[.*?\]\(.*?\)/g, '').replace(/[*_#]/g, '');
+    const clean = text.replace(/<br\s*\/?>/gi, ' ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_#|]/g, '');
     const utter = new SpeechSynthesisUtterance(clean);
     utter.onend = () => setSpeakingId(null);
     utter.onerror = () => setSpeakingId(null);

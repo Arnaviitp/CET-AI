@@ -38,10 +38,15 @@ export default function BookRecommenderView({
   const [copiedIndex, setCopiedIndex] = useState(null);
   const [copiedAll, setCopiedAll] = useState(false);
   const [activeEngine, setActiveEngine] = useState('gemini-2.5-flash');
+  const [bookCount, setBookCount] = useState(6);
+  const bookCountRef = useRef(6);
   const onSaveRef = useRef(onSaveToNotebook);
   useEffect(() => {
     onSaveRef.current = onSaveToNotebook;
   }, [onSaveToNotebook]);
+  useEffect(() => {
+    bookCountRef.current = bookCount;
+  }, [bookCount]);
 
   const popularChips = [
     { label: 'BSc CSDA', value: 'CSDA' },
@@ -71,7 +76,7 @@ export default function BookRecommenderView({
 
   // Fetch recommendations for an explicit course string
   const handleGetRecommendations = useCallback(async (courseToQuery, options = {}) => {
-    const { saveToNotebook = true } = options;
+    const { saveToNotebook = true, count = bookCountRef.current, refresh = false } = options;
     const courseQuery = (courseToQuery || '').trim();
     if (!courseQuery) return;
 
@@ -79,7 +84,7 @@ export default function BookRecommenderView({
     setErrorMessage(null);
 
     try {
-      const res = await fetchBookRecommendations(courseQuery, notebookId);
+      const res = await fetchBookRecommendations(courseQuery, notebookId, count, refresh);
       if (res.status === 'success') {
         setRecommendations(res.data);
         setResolvedCourse(res.course);
@@ -221,7 +226,7 @@ export default function BookRecommenderView({
           <button
             type="button"
             className="btn btn-gold btn-xs"
-            onClick={() => handleGetRecommendations(selectedCourse)}
+            onClick={() => handleGetRecommendations(selectedCourse, { saveToNotebook: true, count: bookCount, refresh: true })}
             disabled={loading}
             title="Refresh recommendations for this program"
           >
@@ -367,7 +372,7 @@ export default function BookRecommenderView({
       {/* Loading Skeleton */}
       {loading && (
         <div className="recommendations-loading-grid">
-          {[1, 2, 3].map((n) => (
+          {Array.from({ length: Math.min(bookCount, 6) }, (_, idx) => idx + 1).map((n) => (
             <div key={n} className="book-skeleton-card card animate-pulse">
               <div className="skeleton-line skeleton-title"></div>
               <div className="skeleton-line skeleton-author"></div>
@@ -390,15 +395,34 @@ export default function BookRecommenderView({
                 <span>Program:</span>
                 <strong>{resolvedCourse}</strong>
               </div>
+              <span className="source-tag">{recommendations.length} Textbooks</span>
               <span className="source-tag">{activeEngine.replace('gemini-', 'Gemini ')}</span>
             </div>
 
             <div className="result-action-buttons">
+              <select
+                className="course-select-compact font-mono"
+                value={bookCount}
+                onChange={(e) => {
+                  const nextCount = Number(e.target.value);
+                  setBookCount(nextCount);
+                  const activeQuery = customCourseInput.trim() || resolvedCourse || selectedCourse;
+                  handleGetRecommendations(activeQuery, { saveToNotebook: true, count: nextCount });
+                }}
+                title="Number of book recommendations"
+                aria-label="Number of book recommendations"
+                style={{ width: 'auto', minWidth: '92px' }}
+              >
+                <option value={6}>6 Books</option>
+                <option value={9}>9 Books</option>
+                <option value={12}>12 Books</option>
+              </select>
+
               <button
                 type="button"
                 className="btn btn-secondary btn-xs"
                 onClick={copyAll}
-                title="Copy all 3 book recommendations formatted as citation list"
+                title={`Copy all ${recommendations.length} book recommendations formatted as citation list`}
               >
                 {copiedAll ? <Check size={12} className="text-success" /> : <Copy size={12} />}
                 <span>{copiedAll ? 'Copied' : 'Copy All'}</span>
@@ -407,7 +431,10 @@ export default function BookRecommenderView({
               <button
                 type="button"
                 className="btn btn-outline-gold btn-xs"
-                onClick={() => handleGetRecommendations(selectedCourse)}
+                onClick={() => {
+                  const activeQuery = customCourseInput.trim() || resolvedCourse || selectedCourse;
+                  handleGetRecommendations(activeQuery, { saveToNotebook: true, count: bookCount, refresh: true });
+                }}
                 title="Refresh recommendations with Gemini"
               >
                 <RefreshCw size={12} />
@@ -416,7 +443,7 @@ export default function BookRecommenderView({
             </div>
           </div>
 
-          {/* 3 Books Grid */}
+          {/* Recommended Books Grid */}
           <div className="books-cards-grid">
             {recommendations.map((book, idx) => (
               <div key={idx} className="book-card card">

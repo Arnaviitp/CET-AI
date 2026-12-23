@@ -43,14 +43,20 @@ async def list_supported_courses():
     "/recommend",
     response_model=BookRecommendationResponse,
     summary="Get AI Book Recommendations (POST)",
-    description="Validates the course against CET IIT Patna programs, calls Google Gemini with strict schema, and returns 3 essential textbooks."
+    description="Validates the course against CET IIT Patna programs, calls Google Gemini with strict schema, and returns curated essential textbooks (default 6, up to 12)."
 )
 async def recommend_books_post(req: BookRecommendationRequest):
     loop = asyncio.get_running_loop()
-    timeout_s = max(settings.LLM_TIMEOUT_SECONDS, 15)
+    timeout_s = max(settings.LLM_TIMEOUT_SECONDS, 20)
     try:
         result = await asyncio.wait_for(
-            loop.run_in_executor(None, book_recommender_service.get_gemini_book_recommendations, req.course),
+            loop.run_in_executor(
+                None,
+                book_recommender_service.get_gemini_book_recommendations,
+                req.course,
+                req.count,
+                req.refresh
+            ),
             timeout=timeout_s
         )
     except asyncio.TimeoutError:
@@ -61,7 +67,7 @@ async def recommend_books_post(req: BookRecommendationRequest):
             result = {
                 "status": "success",
                 "course": matched,
-                "data": CURATED_COURSE_BOOKS[matched],
+                "data": CURATED_COURSE_BOOKS[matched][:req.count],
                 "source": "curated-cet-curriculum"
             }
         else:
@@ -107,9 +113,11 @@ async def recommend_books_post(req: BookRecommendationRequest):
 )
 async def recommend_books_get(
     course: str = Query(..., min_length=1, description="Course name or acronym (e.g., CSDA, AICS, BBA, MBA)"),
-    notebook_id: Optional[str] = Query(None, description="Optional notebook ID")
+    notebook_id: Optional[str] = Query(None, description="Optional notebook ID"),
+    count: int = Query(6, ge=3, le=12, description="Number of textbook recommendations (3 to 12)"),
+    refresh: bool = Query(False, description="Bypass cache to regenerate fresh recommendations")
 ):
-    req = BookRecommendationRequest(course=course, notebook_id=notebook_id)
+    req = BookRecommendationRequest(course=course, notebook_id=notebook_id, count=count, refresh=refresh)
     return await recommend_books_post(req)
 
 @router.get(

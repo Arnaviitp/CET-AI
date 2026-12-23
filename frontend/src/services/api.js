@@ -694,8 +694,10 @@ export async function fetchSupportedCourses() {
  * Requests AI-curated core textbook recommendations for a given CET program.
  * @param {string} course Program name, acronym, or query string (e.g. 'CSDA')
  * @param {string} notebookId Optional notebook ID to associate
+ * @param {number} count Number of recommendations to request (3-12, default 6)
+ * @param {boolean} refresh Whether to bypass server cache and regenerate
  */
-export async function fetchBookRecommendations(course, notebookId = null) {
+export async function fetchBookRecommendations(course, notebookId = null, count = 6, refresh = false) {
   try {
     const res = await fetch(`${API_BASE_URL}/books/recommend`, {
       method: 'POST',
@@ -704,7 +706,9 @@ export async function fetchBookRecommendations(course, notebookId = null) {
       },
       body: JSON.stringify({
         course: course.trim(),
-        notebook_id: notebookId || null
+        notebook_id: notebookId || null,
+        count,
+        refresh
       })
     });
 

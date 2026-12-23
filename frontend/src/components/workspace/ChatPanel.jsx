@@ -25,6 +25,7 @@ import {
   Square
 } from 'lucide-react';
 import { sendNotebookChatMessage, streamNotebookChatMessage } from '../../services/api';
+import FormattedMessage from '../common/FormattedMessage';
 
 const createMsgId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const getFormattedTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -316,50 +317,15 @@ export default function ChatPanel({
     URL.revokeObjectURL(url);
   };
 
-  // Helper to render citation badges within message text
-  const renderMessageContent = (text, citations = []) => {
-    // Look for patterns like [Doc, Page X]
-    const parts = text.split(/(\[.*?\])/g);
-
-    return parts.map((part, index) => {
-      if (part.startsWith('[') && part.endsWith(']')) {
-        const citationLabel = part.slice(1, -1);
-        // Find matching citation object or parse page
-        const match = citationLabel.match(/Page\s*(\d+)/i);
-        const pageNum = match ? parseInt(match[1], 10) : 1;
-        const matchingCitation = citations.find(c => c.label === citationLabel) || {
-          docName: activeDocument?.filename || "Document.pdf",
-          page: pageNum,
-          label: citationLabel
-        };
-
-        return (
-          <button
-            key={index}
-            className="citation-badge"
-            onClick={() => onCitationClick(matchingCitation)}
-            title={`Jump to ${citationLabel} in document viewer`}
-          >
-            <FileText size={11} />
-            <span>{citationLabel}</span>
-          </button>
-        );
-      }
-
-      // Format bold markdown text (**text**)
-      if (part.includes('**')) {
-        const subParts = part.split(/(\*\*.*?\*\*)/g);
-        return subParts.map((sub, sIdx) => {
-          if (sub.startsWith('**') && sub.endsWith('**')) {
-            return <strong key={sIdx}>{sub.slice(2, -2)}</strong>;
-          }
-          return sub;
-        });
-      }
-
-      return part;
-    });
-  };
+  // Helper to render rich markdown and interactive citation badges within message text
+  const renderMessageContent = (text, citations = []) => (
+    <FormattedMessage
+      text={text}
+      citations={citations}
+      onCitationClick={onCitationClick}
+      activeDocName={activeDocument?.filename || 'Document.pdf'}
+    />
+  );
 
   return (
     <div className="chat-panel-container">

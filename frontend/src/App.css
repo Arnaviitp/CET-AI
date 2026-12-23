@@ -3471,9 +3471,72 @@ body:has(.workspace-page) {
   gap: 6px;
 }
 
+.msg-list-ordered {
+  list-style-type: decimal;
+}
+
 .msg-list li {
   line-height: 1.55;
   color: var(--text-primary, #1e293b);
+}
+
+.msg-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  margin: 8px 0;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  background: #ffffff;
+}
+
+.msg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.msg-table th,
+.msg-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle, #e2e8f0);
+  border-right: 1px solid rgba(226, 232, 240, 0.7);
+  vertical-align: top;
+  text-align: left;
+  color: var(--text-primary, #1e293b);
+}
+
+.msg-table th:last-child,
+.msg-table td:last-child {
+  border-right: none;
+}
+
+.msg-table tr:last-child td {
+  border-bottom: none;
+}
+
+.msg-table thead th {
+  background: rgba(0, 33, 71, 0.05);
+  color: var(--iitp-navy-900, #002147);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.msg-table tbody tr:nth-child(even) {
+  background: rgba(248, 250, 252, 0.75);
+}
+
+.msg-code-block {
+  background: rgba(15, 23, 42, 0.05);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 6px 0;
+  overflow-x: auto;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #0f172a;
 }
 
 .msg-quote {
@@ -3494,6 +3557,7 @@ body:has(.workspace-page) {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  flex-wrap: wrap;
   transition: color 0.15s ease;
 }
 
